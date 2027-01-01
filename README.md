@@ -2,22 +2,23 @@
 
 **Jugar:** https://jaredartt.github.io/bitships/
 
-Juego de navegador pixelart, top-down y con físicas: construyes tu nave con **bits** de 8×8, entras en una arena llena de bots y destrozas sus cores para ganar coins.
+Juego de navegador pixelart, top-down y con físicas: pulsas **PLAY**, entras en una arena llena de bots y les rompes bits para subir de nivel y reconstruir tu nave. Cada partida empieza de cero; si mueres o sales, se acaba.
 
-## Cómo se juega
+## Niveles y garaje
 
-- **Móvil:** pulgar izquierdo para moverte, pulgar derecho para apuntar y disparar.
-- **Ordenador:** WASD + ratón.
-- **Garage:** compra bits y monta hasta 8 naves. Los bits solo se enganchan al core o a conectores.
-- **Coins:** 1 por core destruido, +1 por cada 5 bits extra de la nave destruida.
-
-Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a pantalla completa.
+- **1 XP** por cada bit que destruyes y **5 XP** por cada core. Cada **10 XP** subes un nivel y ganas **1 coin**.
+- Al subir de nivel aparece un botón junto al de pausa: te lleva al **garaje** cuando quieras, desaparecido del mapa, durante **20 segundos**. Ves tu nave tal como la dejó la pelea.
+- En el garaje: toca un bit para **TURN** (45°), **REPAIR** (1 coin) o **DELETE**; elige uno abajo y toca un hueco para comprarlo y ponerlo. Al guardar (o al acabarse el tiempo) vuelves a un sitio seguro. Lo que no esté conectado se queda atrás.
+- Los bots siguen las mismas reglas: suben de nivel, reparan y compran.
 
 ## Controles
 
 - **Un joystick (izquierda):** cerca del centro gira y apunta; empujado más allá del círculo punteado, además vuela.
 - **Botones (derecha):** uno por cada cosa que puedas activar: cada tipo de arma (se mantiene pulsado), escudos (se encienden y apagan; gastan carga) y boost (hélices; gasta combustible). Puedes deslizar el dedo entre botones.
-- Arriba: el top 3 y pausa. Funciona en vertical y horizontal.
+- La mirilla (un circulito delante de la nave) marca hacia dónde disparas.
+- Arriba: el top 3, tu nivel y XP, y pausa. Funciona en vertical y horizontal.
+- Ordenador: WASD, ratón, espacio, Shift (boost), E (escudo), G (garaje).
+- Cuantas más hélices mirando atrás, más corre el boost.
 
 ## Daño y destrucción
 
@@ -28,7 +29,7 @@ Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a 
 
 ## Regeneración
 
-Todas las naves (la tuya y los bots) que pasen **10 segundos sin recibir daño** se reconstruyen solas, píxel a píxel y pieza a pieza (1 segundo por pieza): primero el core y los conectores, de dentro hacia fuera, y después lo demás, incluidas las piezas que se habían caído. Un golpe reinicia la espera. Los dos tiempos se cambian en ADMIN > World.
+Toda nave que pase **10 segundos sin recibir daño** cura sola los bits que **todavía funcionan** (30 % o más), píxel a píxel y de uno en uno (1 segundo por bit): core, conectores y después lo demás. Un bit apagado o caído no vuelve solo: se repara o se compra en el garaje.
 
 ## Armas y bloques
 
@@ -38,15 +39,11 @@ Todas las naves (la tuya y los bots) que pasen **10 segundos sin recibir daño**
 
 Ideas sacadas de [Reassembly](https://www.anisopteragames.com/docs/) y [Cosmoteer](https://www.gamepressure.com/newsroom/cosmoteer-railgun-and-other-weapons/zf4bf3), con código propio.
 
-## Nunca te quedas sin nave
-
-Las piezas iniciales (4 conectores, 3 láseres, 2 hélices; se cambian en ADMIN) son gratis para siempre. Si lanzas una nave sin armas, vuelas la Rookie gratis. En el Garage, ⋯ > FREE ROOKIE la vuelve a montar.
-
 ## Admin (`admin.html`, botón ADMIN del menú)
 
 - **Bits:** pinta cada bit, cambia coste, resistencia, daño, peso, etc. Crea o borra bits.
-- **World:** color de fondo (hex o selector), estrellas, arena, bots y reglas de coins.
-- **Data:** publicar, copia de seguridad y trucos para probar.
+- **World:** color de fondo (hex o selector), estrellas, arena, bots, XP, niveles, coste de reparar y tiempo de garaje. "Starting coins" sirve para probar bloques: con coins de salida, el garaje está disponible desde el principio.
+- **Data:** publicar y copia de seguridad.
 
 Los cambios se guardan al momento **en ese dispositivo**. Para que queden en el repo (y en todos tus dispositivos) usa **PUBLISH** con un token de GitHub *fine-grained* limitado a este repo, con permiso **Contents: Read and write**.
 

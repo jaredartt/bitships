@@ -1,6 +1,7 @@
 // Offline opponents: ship designs and a simple but lively brain.
 import { CENTER, GRID, coreCell, canPlace, autoRot, cellAt, splitConnected } from './ship.js';
 import { makeShip, findSpawn, wrapAngle, cellWorld } from './world.js';
+import { addBit, canAttach, mend, damaged, buyCost, repairCost } from './levels.js';
 
 const NAMES = ['Zorg', 'PixelPete', 'Nova', 'Bitzilla', 'Kraken', 'Sputnik', 'Vex', 'Orbit', 'Glitch', 'Comet',
   'Razor', 'Moth', 'Quasar', 'Blip', 'Tank', 'Viper', 'Echo', 'Nibbler', 'Astra', 'Dr.Spike', 'Lazlo', 'Mango',
@@ -132,7 +133,7 @@ function chooseTarget(world, ship) {
     if (other === ship || other.dead || other.cloak > 0) continue;
     const d = Math.hypot(other.x - ship.x, other.y - ship.y);
     if (d > 260) continue;
-    let score = d + (other.startCount - ship.startCount) * 6;
+    let score = d + (other.cells.length - ship.cells.length) * 6;
     if (other === ship.lastHitBy) score -= 90;
     // Bots go a bit easier on the player than on each other.
     if (other.isPlayer) score += 40 * (1 - ship.brain.skill);
@@ -144,10 +145,45 @@ function chooseTarget(world, ship) {
 
 export const isArmed = (ship) => ship.cells.some((c) => c.hp > 0 && WEAPONS.includes(c.bit.kind));
 
+/** A bot spends its coins: first on what is broken, then on something new. */
+export function shopBot(world, ship) {
+  if (ship.coins <= 0) return false;
+  const broken = ship.cells.filter((c) => c.hp <= 0 && damaged(c))
+    .sort((a, b) => WEAPONS.includes(b.bit.kind) - WEAPONS.includes(a.bit.kind));
+  const repair = repairCost(world.settings);
+  if (broken.length) {
+    if (ship.coins < repair) return false;
+    ship.coins -= repair;
+    mend(ship, broken[0]);
+    return true;
+  }
+  if (ship.cells.length >= world.settings.botMaxBits) return false;
+  const brain = ship.brain;
+  // It picks something to save up for, then waits until it can pay it.
+  const stock = Object.values(world.bits).filter((b) => b.kind !== 'core');
+  brain.wish ??= pick(world.rng, stock).id;
+  const bit = world.bits[brain.wish];
+  if (!bit) { brain.wish = null; return false; }
+  if (ship.coins < buyCost(bit)) return false;
+  const spots = [];
+  for (let y = 0; y < GRID; y++) {
+    for (let x = 0; x < GRID; x++) if (canAttach(world.bits, ship, x, y, bit.id)) spots.push({ x, y });
+  }
+  brain.wish = null;
+  if (!spots.length) {
+    brain.wish = stock.find((b) => b.kind === 'connector')?.id ?? null;      // needs room first
+    return false;
+  }
+  const spot = pick(world.rng, spots);
+  addBit(world, ship, spot.x, spot.y, bit.id);
+  ship.coins -= buyCost(bit);
+  return true;
+}
+
 /** Quietly swap out bots that lost every weapon, once the player is not looking. */
 export function retireBots(world, focus) {
   world.ships = world.ships.filter((s) => {
-    if (!s.brain || s.brain.disarmed < 45) return true;      // time to grow back
+    if (!s.brain || s.brain.disarmed < 15) return true;
     return !!focus && Math.hypot(s.x - focus.x, s.y - focus.y) < 420;
   });
 }
@@ -156,13 +192,14 @@ export function thinkBot(world, ship, dt) {
   const brain = ship.brain;
   brain.disarmed = isArmed(ship) ? 0 : (brain.disarmed || 0) + dt;
   brain.think -= dt;
-  if (brain.target?.cloak > 0) brain.target = null;
+  if (brain.target?.cloak > 0 || brain.target?.away) brain.target = null;
   if (brain.think <= 0) {
     brain.think = 0.25 + world.rng() * 0.3;
     brain.target = chooseTarget(world, ship);
     brain.noise = (world.rng() - 0.5) * (1 - brain.skill) * 0.7;
     brain.wander += (world.rng() - 0.5) * 1.2;
     if (world.rng() < 0.06) brain.orbit *= -1;
+    if (ship.calm > 3) shopBot(world, ship);      // not in the middle of a fight
   }
   const input = ship.input;
   const t = brain.target && !brain.target.dead ? brain.target : null;

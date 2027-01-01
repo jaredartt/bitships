@@ -1,5 +1,6 @@
 // Ship layout rules. A ship is a list of cells {x, y, id, rot} on a square grid
-// with the core fixed in the middle. rot: 0 up, 1 right, 2 down, 3 left.
+// with the core fixed in the middle. rot is in
+// quarter turns clockwise: 0 up, 1 right, 2 down, 3 left, halves for 45°.
 
 export const GRID = 11;
 export const CENTER = 5;
@@ -70,7 +71,7 @@ export function sanitizeCells(cells, bits) {
     if (!bit || bit.kind === 'core' || seen.has(key)) continue;
     if (c.x < 0 || c.y < 0 || c.x >= GRID || c.y >= GRID) continue;
     seen.add(key);
-    valid.push({ x: c.x, y: c.y, id: c.id, rot: (c.rot | 0) & 3 });
+    valid.push({ x: c.x, y: c.y, id: c.id, rot: ((Math.round((c.rot || 0) * 2) / 2) % 4 + 4) % 4 });
   }
   return valid;
 }
@@ -81,13 +82,7 @@ export function countById(cells) {
   return out;
 }
 
-/** Coins for destroying a ship: base + 1 for every N bits on top of the core. */
-export function coinReward(bitCount, settings) {
-  const per = Math.max(1, settings.bitsPerExtraCoin | 0);
-  return Math.max(0, Math.round(settings.coinsPerCore)) + Math.floor(Math.max(0, bitCount - 1) / per);
-}
-
-export function shipStats(cells, bits, settings) {
+export function shipStats(cells, bits) {
   const s = { count: cells.length, mass: 0, hp: 0, thrust: 0, dps: 0, spike: 0, shield: 0 };
   for (const c of cells) {
     const b = bits[c.id];
@@ -99,6 +94,5 @@ export function shipStats(cells, bits, settings) {
     if (b.kind === 'spike') s.spike += b.damage || 0;
     if (b.kind === 'shield') s.shield += b.shield || 0;
   }
-  s.bounty = coinReward(cells.length, settings);
   return s;
 }

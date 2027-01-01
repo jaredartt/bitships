@@ -1,9 +1,10 @@
 // The arena simulation. No DOM here, so it can run in tests.
 // Units: 1 = one art pixel, a bit is TILE (8) units wide, time in seconds.
-import { TILE, CENTER, GRID, coinReward } from './ship.js';
+import { TILE, CENTER, GRID } from './ship.js';
 import { initPixels, carve, findLoose, quarters, updateHp } from './pixels.js';
 import { runGear, updateShots } from './weapons.js';
-import { regenerate, regrowthPlan } from './regen.js';
+import { regenerate } from './regen.js';
+import { award, XP_BIT, XP_CORE } from './levels.js';
 
 const HALF = TILE / 2;
 const BIT_R = 3.9;               // rough radius of one bit
@@ -12,7 +13,7 @@ const ANG_DRAG = 3.5;
 const CORE_TURN = 10;            // rad/s² the core's gyro can give a tiny ship
 const SPIKE_COOLDOWN = 0.45;
 const RAM_THRESHOLD = 45;        // impact speed where bumping starts to hurt
-const SPAWN_SHIELD = 2.5;
+export const SPAWN_SHIELD = 2.5;
 
 /** Seconds a fresh wound takes to fade from hot orange to scorched. */
 export const FLASH = 0.35;
@@ -75,10 +76,11 @@ export function makeShip(world, cells, { x, y, angle = 0, name = 'Pilot', isPlay
     name, isPlayer,
     x, y, vx: 0, vy: 0, angle, w: 0,
     cells: cells.map((c) => makeCell(world.bits, c)),
-    plan: regrowthPlan(cells, world.bits),
     calm: 0,             // seconds since the last damage
     job: null,           // the bit growing back
-    startCount: cells.length,
+    xp: 0,
+    coins: 0,
+    shop: false,         // may open the garage
     // fire: every weapon; arms: { bitId: true } for some of them.
     input: { mx: 0, my: 0, aim: null, fire: false, arms: null, shields: false, boost: false },
     fuel: 1,
@@ -391,8 +393,8 @@ const alivePixels = (cell) => [...cell.px.keys()].filter((i) => cell.px[i]);
 function destroy(world, ship) {
   ship.dead = true;
   const killer = ship.lastHitBy;
-  const reward = coinReward(ship.startCount, world.settings);
   if (killer) killer.kills++;
+  award(world, killer, ship, world.settings.xpCore ?? XP_CORE);
   for (const c of ship.cells) {
     // Every bit cracks in two along a random line.
     const a = world.rng() * Math.PI;
@@ -404,7 +406,7 @@ function destroy(world, ship) {
     addChunk(world, ship, c, left, 55);
     addChunk(world, ship, c, right, 55);
   }
-  world.events.push({ type: 'death', x: ship.x, y: ship.y, ship, killer, reward });
+  world.events.push({ type: 'death', x: ship.x, y: ship.y, ship, killer });
 }
 
 /** After damage: drop destroyed bits and whatever is no longer attached. */
@@ -412,19 +414,26 @@ function breakBits(world, ship) {
   if (!ship.dirty) return;
   ship.dirty = false;
   if (ship.core.hp <= 0) { destroy(world, ship); return; }
+  // A bit counts as destroyed once: when it stops working or comes off.
+  const destroyed = (c) => {
+    if (c.off || c === ship.core) return;
+    c.off = true;
+    award(world, ship.lastHitBy, ship, world.settings.xpBit ?? XP_BIT);
+  };
+  const drop = (c) => { destroyed(c); ship.cells.splice(ship.cells.indexOf(c), 1); };
   let changed = true;
   while (changed) {
     changed = false;
     // Bits with no pixels at all are gone.
     for (const c of ship.cells.filter((cell) => cell.left <= 0)) {
-      ship.cells.splice(ship.cells.indexOf(c), 1);
+      drop(c);
       changed = true;
     }
     for (const [c, indices] of findLoose(ship.cells, world.bits)) {
       addChunk(world, ship, c, indices, 18);
       for (const i of indices) c.px[i] = 0;
       c.left -= indices.length;
-      if (c.left <= 0) ship.cells.splice(ship.cells.indexOf(c), 1);
+      if (c.left <= 0) drop(c);
       else updateHp(c);
       changed = true;
     }
@@ -433,7 +442,7 @@ function breakBits(world, ship) {
   // Under 30% a bit switches off. Its pixels stay, as tough as before.
   for (const c of ship.cells) {
     if (c.hp > 0 || c.off) continue;
-    c.off = true;
+    destroyed(c);
     c.shield = 0;
     c.throttle = 0;
     const p = cellWorld(ship, c);
@@ -519,7 +528,7 @@ export function findSpawn(world, margin = 80) {
     const x = margin + world.rng() * (world.size - margin * 2);
     const y = margin + world.rng() * (world.size - margin * 2);
     let d = Infinity;
-    for (const s of world.ships) d = Math.min(d, Math.hypot(s.x - x, s.y - y));
+    for (const s of [...world.ships, ...world.shots]) d = Math.min(d, Math.hypot(s.x - x, s.y - y));      // mines count too
     if (d > bestD) { bestD = d; best = { x, y }; }
     if (d > 300) break;
   }

@@ -1,6 +1,5 @@
 // Admin tools: paint bits, tune numbers, set the world, publish. Not part of the game.
 import { loadData, fetchPublished, liveBits, bitMap, clone, writeJSON, readJSON, DRAFT_KEY, SAVE_KEY } from './data.js';
-import { loadSave, persist, newSave } from './save.js';
 import { spriteCanvas, drawRotated, spriteURL } from './sprites.js';
 import { openColorPicker, colorField } from './colorpicker.js';
 import { loadTarget, saveTarget, publish, serialize } from './publish.js';
@@ -280,11 +279,6 @@ function worldView() {
   paint();
   preview.textContent = '·  ✦   ·    ·  ✦  ·';
 
-  const starter = liveBits(data).filter((b) => b.id !== 'core').map((b) => numberRow(b.name, s.starter[b.id] || 0, 1, (n) => {
-    if (n) s.starter[b.id] = Math.round(n); else delete s.starter[b.id];
-    touchSettings();
-  }));
-
   return [el('div', { class: 'form' },
     el('h3', {}, 'COLOURS'),
     el('div', { class: 'field' }, el('label', {}, 'Background'), colorField(s.background, (c) => { s.background = c; touchSettings(); paint(); }, 'Background')),
@@ -299,13 +293,14 @@ function worldView() {
     numberRow('Regrowth: seconds without damage', s.regenDelay ?? 10, 1, (n) => prop('regenDelay')(Math.max(0, n))),
     numberRow('Regrowth: seconds per bit', s.regenTime ?? 1, 0.1, (n) => prop('regenTime')(Math.max(0.1, n))),
     numberRow('Camera shake (0 = off)', s.shake ?? 1, 0.1, (n) => prop('shake')(Math.min(2, n))),
-    el('h3', {}, 'COINS'),
-    numberRow('Coins per core', s.coinsPerCore, 1, prop('coinsPerCore')),
-    numberRow('+1 coin every N bits', s.bitsPerExtraCoin, 1, (n) => prop('bitsPerExtraCoin')(Math.max(1, Math.round(n)))),
-    numberRow('Sell refund (0 to 1)', s.sellRefund, 0.1, (n) => prop('sellRefund')(Math.min(1, n))),
-    numberRow('Starting coins', s.startCoins, 1, prop('startCoins')),
-    el('h3', {}, 'FREE STARTER BITS'),
-    starter)];
+    el('h3', {}, 'LEVELS AND GARAGE'),
+    numberRow('XP per bit destroyed', s.xpBit ?? 1, 1, (n) => prop('xpBit')(Math.max(0, n))),
+    numberRow('XP per core destroyed', s.xpCore ?? 5, 1, (n) => prop('xpCore')(Math.max(0, n))),
+    numberRow('XP per level', s.levelXp ?? 10, 1, (n) => prop('levelXp')(Math.max(1, Math.round(n)))),
+    numberRow('Coins per level', s.levelCoins ?? 1, 1, (n) => prop('levelCoins')(Math.max(0, Math.round(n)))),
+    numberRow('Repair cost (coins)', s.repairCost ?? 1, 1, (n) => prop('repairCost')(Math.max(0, Math.round(n)))),
+    numberRow('Garage time (seconds)', s.garageSeconds ?? 20, 5, (n) => prop('garageSeconds')(Math.max(5, Math.round(n)))),
+    numberRow('Starting coins (to test bits)', s.startCoins, 1, (n) => prop('startCoins')(Math.max(0, Math.round(n)))))];
 }
 
 /* ---------- Data ---------- */
@@ -319,9 +314,6 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-function player() {
-  return loadSave(data, bitMap(data));
-}
 
 function dataView() {
   const target = loadTarget();
@@ -349,9 +341,6 @@ function dataView() {
     }
   });
 
-  const coins = el('b', {}, String(player().coins));
-  const give = (n) => { const p = player(); p.coins += n; persist(p); coins.textContent = p.coins; toast(`+${n} coins`); };
-
   return [el('div', { class: 'form' },
     el('h3', {}, 'PUBLISH TO ALL DEVICES'),
     el('p', { class: 'dim' }, 'Your edits already work on this device. Publishing writes them into the GitHub repo. It needs a fine-grained token with "Contents: Read and write" for this repo only. It stays on this device.'),
@@ -364,7 +353,7 @@ function dataView() {
     el('button', {
       class: 'btn small',
       onclick: () => download('bitships-backup.json', serialize({ game: data, player: readJSON(SAVE_KEY) })),
-    }, 'EXPORT ART, STATS AND PROGRESS'),
+    }, 'EXPORT ART AND NUMBERS'),
     el('label', { class: 'dim' }, 'Restore a backup:'), file,
     el('button', {
       class: 'btn small danger',
@@ -375,22 +364,7 @@ function dataView() {
         undo.clear();
         render();
       },
-    }, 'DISCARD UNPUBLISHED EDITS'),
-
-    el('h3', {}, 'PLAYER (TESTING)'),
-    el('p', {}, 'Coins: ', coins),
-    el('div', { class: 'row' },
-      el('button', { class: 'btn small', onclick: () => give(10) }, '+10'),
-      el('button', { class: 'btn small', onclick: () => give(100) }, '+100')),
-    el('button', {
-      class: 'btn small danger',
-      onclick: async () => {
-        if (!await dialog({ title: 'RESET PROGRESS?', message: 'Coins, bought bits and ships go back to the start.', ok: 'RESET', danger: true })) return;
-        persist(newSave(data, bitMap(data)));
-        toast('Progress reset');
-        render();
-      },
-    }, 'RESET PROGRESS'))];
+    }, 'DISCARD UNPUBLISHED EDITS'),)];
 }
 
 async function doPublish() {

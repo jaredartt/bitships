@@ -338,8 +338,12 @@ export function createRenderer(canvas, sprites, settings) {
       spawn(event.x, event.y, 35, '#ff3b5c', 90, 1.0, 2);
       spawn(event.x, event.y, 20, '#ffffff', 160, 0.4);
       if (near) addTrauma(0.35);
-      if (event.killer === player && event.ship !== player) {
-        texts.push({ x: event.x, y: event.y, life: 1.8, text: `+${event.reward} COIN${event.reward === 1 ? '' : 'S'}` });
+    } else if (event.type === 'xp') {
+      if (event.ship === player && !player.away) texts.push({ x: event.x, y: event.y, life: event.amount > 1 ? 1.8 : 0.9, text: `+${event.amount} XP` });
+    } else if (event.type === 'level') {
+      if (event.ship === player && !player.away) {
+        texts.push({ x: event.x, y: event.y - 16, life: 1.8, text: 'LEVEL UP' });
+        rings.push({ x: event.x, y: event.y, r: 30, age: 0, life: 0.5, color: '#ffd23f' });
       }
     }
   }
@@ -464,6 +468,20 @@ export function createRenderer(canvas, sprites, settings) {
         g.fillStyle = hp > 0.5 ? '#54f29a' : hp > 0.25 ? '#ffd23f' : '#ff3b5c';
         g.fillRect(x - bw / 2, by, bw * hp, 3);
       }
+    }
+    // The sight: where your nose, and so your guns, point right now.
+    const own = player && visible.includes(player) ? player : null;
+    if (own) {
+      const [x, y] = toScreen(own.x, own.y);
+      const far = own.radius * cam.zoom + 52;
+      const sx = x + Math.sin(own.angle) * far, sy = y - Math.cos(own.angle) * far;
+      g.globalAlpha = 0.5;
+      for (const [width, color] of [[3, light ? '#ffffff' : '#000000'], [1.2, light ? '#12141a' : '#ffffff']]) {
+        g.strokeStyle = color; g.lineWidth = width;
+        g.beginPath(); g.arc(sx, sy, 5, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = color; g.fillRect(sx - width / 2, sy - width / 2, width, width);
+      }
+      g.globalAlpha = 1;
     }
     g.textAlign = 'center';
     g.font = '12px "Press Start 2P", monospace';

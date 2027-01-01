@@ -19,19 +19,23 @@ const cache = new WeakMap();
 export function bitArt(bit, rot) {
   let byRot = cache.get(bit.sprite);
   if (!byRot) cache.set(bit.sprite, (byRot = []));
-  if (byRot[rot]) return byRot[rot];
+  const key = rot * 2;            // rot counts quarter turns; halves are 45°
+  if (byRot[key]) return byRot[key];
   const color = Array(N * N);
+  const a = (rot * Math.PI) / 2, cos = Math.cos(a), sin = Math.sin(a);
   for (let y = 0; y < N; y++) {
     for (let x = 0; x < N; x++) {
-      const [sx, sy] = [[x, y], [y, N - 1 - x], [N - 1 - x, N - 1 - y], [N - 1 - y, x]][rot];
-      color[y * N + x] = bit.sprite[sy * N + sx] || '';
+      // Where this pixel comes from in the drawing (turned back by rot).
+      const dx = x + 0.5 - N / 2, dy = y + 0.5 - N / 2;
+      const sx = Math.floor(dx * cos + dy * sin + N / 2), sy = Math.floor(-dx * sin + dy * cos + N / 2);
+      color[y * N + x] = (sx >= 0 && sy >= 0 && sx < N && sy < N && bit.sprite[sy * N + sx]) || '';
     }
   }
   // A blank drawing still needs a body to be hit.
   const blank = color.every((c) => !c);
   const solid = Uint8Array.from(color, (c) => (blank || c ? 1 : 0));
   const total = solid.reduce((a, b) => a + b, 0);
-  return (byRot[rot] = { color, solid, total, islands: components(solid) });
+  return (byRot[key] = { color, solid, total, islands: components(solid) });
 }
 
 /** Groups of touching pixels (diagonals count). */

@@ -1,321 +1,245 @@
-// The garage: buy bits and snap them together into ship presets.
-import { el, toast, dialog, menu } from './ui.js';
-import { GRID, TILE, CENTER, cellAt, canPlace, autoRot, splitConnected, shipStats, countById, coreCell, isStructural } from './ship.js';
-import { drawRotated, spriteURL, makeCanvas, outlined } from './sprites.js';
-import { MAX_PRESETS, maxUsed, persist, rookieCells } from './save.js';
+// The garage, in the middle of a match: a few seconds, out of everyone's reach,
+// to change your ship exactly as the fight left it.
+import { el, toast } from './ui.js';
+import { GRID, TILE, cellAt } from './ship.js';
+import { spriteURL, makeCanvas, outlined } from './sprites.js';
 import { liveBits } from './data.js';
+import { canAttach, addBit, removeBit, mend, turnBit, settle, looseBits, damaged, buyCost, repairCost, GARAGE_SECONDS } from './levels.js';
 import { play } from './audio.js';
 
-export function createGarage(root, { data, bits, sprites, save, onBack, onChange }) {
-  let tool = 'build';
-  let mirror = false;
-  let part = 'connector';
-  let picked = null;     // the placed cell being inspected
-  let warning = '';
+const coin = () => el('i', { class: 'coin' });
 
-  const preset = () => save.presets[save.active];
-  const owned = (id) => save.inventory[id] || 0;
-  const free = (id) => owned(id) - (countById(preset().cells)[id] || 0);
+export function createGarage(root, { data, bits, onDone }) {
+  let world = null, ship = null;
+  let left = 0, total = GARAGE_SECONDS;
+  let part = null;           // the bit chosen to add
+  let picked = null;         // the placed bit with its menu open
+  const bought = new Set();  // added in this visit: taking them back is free
 
   const grid = el('canvas', { class: 'grid' });
-  const gridWrap = el('div', { class: 'grid-wrap' }, grid);
+  const cellMenu = el('div', { class: 'cellmenu', hidden: true });
+  const gridWrap = el('div', { class: 'grid-wrap' }, grid, cellMenu);
   const coins = el('b');
-  const chips = el('div', { class: 'chips' });
-  const stats = el('div', { class: 'stats' });
+  const clock = el('b', { class: 'clock' });
+  const bar = el('i');
+  const tip = el('p', { class: 'garage-tip' });
   const parts = el('div', { class: 'parts' });
-  const detail = el('div', { class: 'detail' });
-  const tiny = (label, onclick) => el('button', { class: 'btn tiny', onclick }, label);
-  const buildBtn = tiny('BUILD', () => { tool = 'build'; render(); });
-  const eraseBtn = tiny('ERASE', () => { tool = 'erase'; picked = null; render(); });
-  const mirrorBtn = tiny('MIRROR', () => { mirror = !mirror; render(); });
-  const rotateBtn = tiny('ROTATE', () => { if (picked) rotate(picked); });
-  const removeBtn = tiny('REMOVE', () => { if (picked) take(picked.x, picked.y); });
+  const ask = el('div', { class: 'modal', hidden: true });
 
   root.replaceChildren(
     el('header', { class: 'bar' },
-      el('button', { class: 'btn small', onclick: () => leave() }, '‹ BACK'),
       el('h2', {}, 'GARAGE'),
+      clock,
       el('div', { class: 'row tight' },
-        el('div', { class: 'coins' }, el('i', { class: 'coin' }), coins),
-        el('button', { class: 'btn small primary', onclick: () => saveShip() }, 'SAVE'))),
-    el('div', { class: 'garage-body' },
-      el('div', { class: 'preset-row' }, chips,
-        el('button', {
-          class: 'btn tiny', 'aria-label': 'Ship options',
-          onclick: () => menu(preset().name, [['RENAME', rename], ['COPY', duplicate], ['FREE ROOKIE', useRookie], ['EMPTY', clearShip], ['DELETE', remove]]),
-        }, '⋯')),
-      gridWrap,
-      el('div', { class: 'tools' }, buildBtn, eraseBtn, mirrorBtn, rotateBtn, removeBtn),
-      stats,
-      detail,
-      parts));
+        el('div', { class: 'coins' }, coin(), coins),
+        el('button', { class: 'btn small primary', id: 'garage-save', onclick: () => save() }, 'SAVE'))),
+    el('div', { class: 'timebar' }, bar),
+    el('div', { class: 'garage-body' }, gridWrap, tip, parts),
+    ask);
 
-  /** Parts that are not attached to the core, on the ship being edited. */
-  const loose = (p = preset()) => splitConnected(p.cells, bits).removed;
-  const count = (n) => `${n} part${n > 1 ? 's are' : ' is'} not connected`;
-
-  function saveShip() {
-    persist(save);
-    const n = loose().length;
-    if (!n) { play('coin'); return toast('Ship saved!'); }
-    play('nope');
-    dialog({ title: 'NOT ALL CONNECTED', message: `${count(n)} to the core (marked in red). Connect or remove them.`, ok: 'OK' });
+  /** A yes/no question that goes away with the garage. */
+  function confirm(title, message, ok, yes) {
+    const close = () => { ask.hidden = true; };
+    ask.replaceChildren(el('div', { class: 'panel' },
+      el('h3', {}, title), el('p', { class: 'sub' }, message),
+      el('div', { class: 'row' },
+        el('button', { class: 'btn small', onclick: close }, 'CANCEL'),
+        el('button', { class: 'btn small danger', onclick: () => { close(); yes(); } }, ok))));
+    ask.hidden = false;
   }
 
-  async function leave() {
-    const bad = save.presets.findIndex((p) => loose(p).length);
-    if (bad < 0) return onBack();
-    save.active = bad;
-    picked = null;
-    changed();
-    play('nope');
-    const n = loose().length;
-    if (await dialog({ title: 'NOT ALL CONNECTED', message: `On "${preset().name}", ${count(n)} (in red). They will not fly with you.`, ok: 'LEAVE' })) onBack();
+  function open(w, s, seconds) {
+    world = w; ship = s;
+    total = left = Math.max(5, seconds || GARAGE_SECONDS);
+    part = picked = null;
+    bought.clear();
+    ask.hidden = true;
+    render();
+    showClock();
+    requestAnimationFrame(render);     // once the screen has its size
   }
 
-  function changed() {
-    persist(save);
-    onChange?.();
+  function finish() {
+    if (!ship) return;
+    settle(world, ship);
+    const done = ship;
+    ship = null;
+    ask.hidden = true;
+    onDone(done);
+  }
+
+  function save() {
+    const n = looseBits(world, ship).length;
+    if (!n) { play('coin'); return finish(); }
+    play('nope');
+    confirm('NOT ALL CONNECTED', `${n} bit${n > 1 ? 's are' : ' is'} not connected (in red) and will be left behind.`, 'SAVE ANYWAY', finish);
+  }
+
+  const showClock = () => {
+    clock.textContent = `0:${String(Math.ceil(Math.max(0, left))).padStart(2, '0')}`;
+    clock.classList.toggle('low', left <= 5);
+    bar.style.width = `${(Math.max(0, left) / total) * 100}%`;
+  };
+
+  /** Called every frame; when the time is up you go back as you are. */
+  function tick(dt) {
+    if (!ship) return;
+    left -= dt;
+    showClock();
+    if (left <= 0) finish();
+  }
+
+  function buyAt(x, y) {
+    const bit = bits[part];
+    const cost = buyCost(bit);
+    if (ship.coins < cost) { play('nope'); return toast(`${bit.name} costs ${cost} coin${cost === 1 ? '' : 's'}`); }
+    const cell = addBit(world, ship, x, y, part);
+    if (!cell) { play('nope'); return toast('Attach it to a working connector or the core'); }
+    ship.coins -= cost;
+    bought.add(cell);
+    play('coin');
     render();
   }
 
-  async function rename() {
-    const name = await dialog({ title: 'SHIP NAME', value: preset().name, ok: 'SAVE' });
-    if (name) { preset().name = name.slice(0, 14); changed(); }
+  function repair(cell) {
+    const cost = repairCost(world.settings);
+    if (ship.coins < cost) { play('nope'); return toast('Not enough coins'); }
+    ship.coins -= cost;
+    mend(ship, cell);
+    play('coin');
+    render();
   }
 
-  function duplicate() {
-    if (save.presets.length >= MAX_PRESETS) return toast(`Max ${MAX_PRESETS} presets`);
-    const copy = { name: `${preset().name} 2`.slice(0, 14), cells: preset().cells.map((c) => ({ ...c })) };
-    save.presets.push(copy);
-    save.active = save.presets.length - 1;
-    picked = null;
-    changed();
-  }
-
-  async function remove() {
-    if (save.presets.length === 1) return toast('You need at least one ship');
-    if (!await dialog({ title: 'DELETE SHIP?', message: `"${preset().name}" will be removed. Your bits stay.`, ok: 'DELETE', danger: true })) return;
-    save.presets.splice(save.active, 1);
-    save.active = Math.max(0, save.active - 1);
-    picked = null;
-    changed();
-  }
-
-  function useRookie() {
-    preset().cells = rookieCells(data, bits);
-    picked = null;
-    changed();
-  }
-
-  function clearShip() {
-    preset().cells = [coreCell()];
-    picked = null;
-    changed();
-  }
-
-  function mirrored(cell) {
-    const x = 2 * CENTER - cell.x;
-    if (x === cell.x) return null;
-    return { ...cell, x, rot: cell.rot === 1 ? 3 : cell.rot === 3 ? 1 : cell.rot };
-  }
-
-  function take(x, y) {
-    const cells = preset().cells;
-    const targets = [{ x, y }];
-    if (mirror && x !== CENTER) targets.push({ x: 2 * CENTER - x, y });
-    const rest = cells.filter((c) => c.id === 'core' || !targets.some((t) => t.x === c.x && t.y === c.y));
-    if (rest.length === cells.length) return;
-    preset().cells = rest;
-    picked = null;
-    play('break', 0.5);
-    changed();
-  }
-
-  function place(x, y) {
-    const cells = preset().cells;
-    if (!bits[part]) return;
-    if (!canPlace(cells, bits, x, y)) { play('nope'); return toast('Attach it to a connector or the core'); }
-    if (free(part) <= 0) { play('nope'); return toast(`No spare ${bits[part].name}. Buy one below.`); }
-    const cell = { x, y, id: part, rot: autoRot(cells, bits, x, y, part) };
-    cells.push(cell);
-    const twin = mirror && mirrored(cell);
-    if (twin && free(part) > 0 && canPlace(cells, bits, twin.x, twin.y)) cells.push(twin);
-    picked = isStructural(bits[part]) ? null : cell;
-    play('click');
-    changed();
-  }
-
-  function rotate(cell) {
-    cell.rot = (cell.rot + 1) % 4;
-    const twin = mirror && mirrored(cell);
-    const other = twin && cellAt(preset().cells, twin.x, twin.y);
-    if (other && other.id === cell.id) other.rot = twin.rot;
-    play('click');
-    changed();
+  function remove(cell) {
+    const name = cell.bit.name.toUpperCase();
+    const refund = bought.has(cell) ? buyCost(cell.bit) : 0;
+    confirm(`DELETE ${name}?`, refund ? `You get your ${refund} coin${refund === 1 ? '' : 's'} back.` : 'It is gone for good.', 'DELETE', () => {
+      if (!removeBit(ship, cell)) return;
+      ship.coins += refund;
+      bought.delete(cell);
+      picked = null;
+      play('break', 0.5);
+      render();
+    });
   }
 
   grid.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (!ship) return;
     const r = grid.getBoundingClientRect();
     const x = Math.floor(((e.clientX - r.left) / r.width) * GRID);
     const y = Math.floor(((e.clientY - r.top) / r.height) * GRID);
-    const cell = cellAt(preset().cells, x, y);
-    if (tool === 'erase') return take(x, y);
-    if (!cell) return place(x, y);
-    const b = bits[cell.id];
-    if (picked === cell && !isStructural(b) && b.kind !== 'shield') return rotate(cell);
-    picked = cell;
+    const cell = cellAt(ship.cells, x, y);
+    if (cell) picked = picked === cell ? null : cell;
+    else if (picked) picked = null;
+    else if (part) return buyAt(x, y);
+    else toast('Pick a bit below first');
     render();
   });
 
-  function buy(id) {
-    const cost = Math.max(0, Math.round(bits[id].cost));
-    if (save.coins < cost) { play('nope'); return toast(`You need ${cost - save.coins} more coin${cost - save.coins === 1 ? '' : 's'}`); }
-    save.coins -= cost;
-    save.inventory[id] = owned(id) + 1;
-    part = id;
-    play('coin');
-    changed();
-  }
-
-  function sell(id) {
-    const keep = data.settings.starter[id] || 0;
-    if (owned(id) <= keep) return toast('Starter bits cannot be sold');
-    if (owned(id) - 1 < maxUsed(save, id)) return toast('All of them are in use on a ship');
-    save.inventory[id] = owned(id) - 1;
-    save.coins += Math.floor(bits[id].cost * data.settings.sellRefund);
-    play('coin');
-    changed();
+  /** The ship as it is: torn pixels missing, switched-off bits grey. */
+  function shipCanvas() {
+    const c = makeCanvas(GRID * TILE, GRID * TILE);
+    const g = c.getContext('2d');
+    for (const cell of ship.cells) {
+      for (let i = 0; i < TILE * TILE; i++) {
+        const color = cell.art.color[i];
+        if (!cell.px[i] || !color) continue;
+        g.fillStyle = color;
+        g.filter = cell.hp <= 0 ? 'grayscale(1)' : 'none';
+        g.globalAlpha = cell.hp <= 0 ? 0.45 : 1;
+        g.fillRect(cell.x * TILE + (i % TILE), cell.y * TILE + Math.floor(i / TILE), 1, 1);
+      }
+    }
+    return c;
   }
 
   function drawGrid() {
     const dpr = Math.min(3, window.devicePixelRatio || 1);
-    const css = Math.max(190, Math.floor(Math.min(gridWrap.clientWidth, gridWrap.clientHeight) - 14)) || 330;
+    const css = Math.max(220, Math.floor(Math.min(gridWrap.clientWidth, gridWrap.clientHeight) - 8)) || 330;
     grid.style.width = grid.style.height = `${css}px`;
-    const cell = Math.max(TILE, Math.floor((css * dpr) / GRID));
-    grid.width = grid.height = cell * GRID;
+    const size = Math.max(TILE, Math.floor((css * dpr) / GRID));
+    grid.width = grid.height = size * GRID;
     const g = grid.getContext('2d');
     g.imageSmoothingEnabled = false;
-    const cells = preset().cells;
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, grid.width, grid.height);
     g.fillStyle = '#eef0f3';
-    for (let i = 1; i < GRID; i++) { g.fillRect(i * cell, 0, 1, grid.height); g.fillRect(0, i * cell, grid.width, 1); }
-    if (tool === 'build') {
-      g.fillStyle = '#c3c8d1';
-      const d = Math.max(2, Math.round(cell / 8));
+    for (let i = 1; i < GRID; i++) { g.fillRect(i * size, 0, 1, grid.height); g.fillRect(0, i * size, grid.width, 1); }
+    if (part) {
+      g.fillStyle = '#9aa1ad';
+      const d = Math.max(3, Math.round(size / 7));
       for (let y = 0; y < GRID; y++) {
         for (let x = 0; x < GRID; x++) {
-          if (canPlace(cells, bits, x, y)) g.fillRect(x * cell + (cell - d) / 2, y * cell + (cell - d) / 2, d, d);
+          if (canAttach(bits, ship, x, y, part)) g.fillRect(x * size + (size - d) / 2, y * size + (size - d) / 2, d, d);
         }
       }
     }
-    if (mirror) {
-      g.fillStyle = '#b9bec9';
-      for (let y = 0; y < grid.height; y += cell / 2) g.fillRect((CENTER + 0.5) * cell - 1, y, 2, cell / 4);
+    const px = size / TILE;
+    g.drawImage(outlined(shipCanvas()), -px, -px, grid.width + 2 * px, grid.height + 2 * px);
+    const box = (cell, color, width) => {
+      g.strokeStyle = color;
+      g.lineWidth = width;
+      g.strokeRect(cell.x * size + width / 2, cell.y * size + width / 2, size - width, size - width);
+    };
+    const line = Math.max(2, size / 14);
+    for (const cell of looseBits(world, ship)) box(cell, '#d6284a', line);
+    // A small mark on whatever can be repaired.
+    g.fillStyle = '#d6284a';
+    const dot = Math.max(3, Math.round(size / 7));
+    for (const cell of ship.cells) {
+      if (damaged(cell)) g.fillRect((cell.x + 1) * size - dot - 1, cell.y * size + 1, dot, dot);
     }
-    const ship = makeCanvas(GRID * TILE, GRID * TILE);
-    const sg = ship.getContext('2d');
-    for (const c of cells) drawRotated(sg, sprites[c.id], c.x * TILE, c.y * TILE, TILE, c.rot);
-    const px = cell / TILE;
-    g.drawImage(outlined(ship), -px, -px, grid.width + 2 * px, grid.height + 2 * px);
-    g.strokeStyle = '#d6284a';
-    g.lineWidth = Math.max(2, cell / 16);
-    for (const c of loose()) {
-      g.fillStyle = '#d6284a55';
-      g.fillRect(c.x * cell, c.y * cell, cell, cell);
-      g.strokeRect(c.x * cell + g.lineWidth / 2, c.y * cell + g.lineWidth / 2, cell - g.lineWidth, cell - g.lineWidth);
-    }
-    if (picked && cells.includes(picked)) {
-      g.strokeStyle = '#12141a';
-      g.lineWidth = Math.max(2, cell / 12);
-      g.strokeRect(picked.x * cell + g.lineWidth / 2, picked.y * cell + g.lineWidth / 2, cell - g.lineWidth, cell - g.lineWidth);
-    }
+    if (picked) box(picked, '#12141a', Math.max(2, size / 10));
   }
 
-  const facts = (b) => {
-    const out = [['HP', b.hp], ['Mass', b.mass]];
-    if (b.kind === 'laser' || b.kind === 'turret') out.push(['Damage', b.pellets > 1 ? `${b.damage}x${b.pellets}` : b.damage], ['Reload', `${b.cooldown}s`], ['Range', b.range]);
-    if (b.blast) out.push(['Blast', b.blast]);
-    if (b.kind === 'pulse') out.push(['Radius', b.radius], ['Reload', `${b.cooldown}s`]);
-    if (b.kind === 'cloak') out.push(['Lasts', `${b.duration}s`], ['Reload', `${b.cooldown}s`]);
-    if (b.kind === 'defense') out.push(['Range', b.range]);
-    if (b.kind === 'repair') out.push(['Pixels', `${b.rate}/s`]);
-    if (b.kind === 'spike') out.push(['Damage', b.damage]);
-    if (b.kind === 'shield') out.push(['Shield', b.shield], ['Regen', `${b.regen}/s`], ['Radius', b.radius]);
-    if (b.kind === 'propeller' || b.kind === 'core') out.push(['Thrust', b.thrust]);
-    return out.map(([k, v]) => `${k} ${v}`).join(' · ');
-  };
+  function drawMenu() {
+    cellMenu.hidden = !picked;
+    if (!picked) return;
+    const cell = picked;
+    const cost = repairCost(world.settings);
+    const button = (label, onclick, props = {}) => el('button', { class: 'btn tiny', onclick, ...props }, label);
+    const fix = button('REPAIR', () => repair(cell), { disabled: !damaged(cell) || ship.coins < cost });
+    fix.append(el('b', {}, String(cost)), coin());
+    cellMenu.replaceChildren(...(cell === ship.core ? [fix] : [
+      button('TURN', () => { turnBit(ship, cell); play('click'); render(); }),
+      fix,
+      button('DELETE', () => remove(cell), { class: 'btn tiny danger' }),
+    ]));
+    // Clear of the whole ship: under it, or over it when there is no room below.
+    const wrap = gridWrap.getBoundingClientRect(), r = grid.getBoundingClientRect();
+    const size = r.width / GRID;
+    const cx = r.left - wrap.left + (cell.x + 0.5) * size;
+    const w = cellMenu.offsetWidth, h = cellMenu.offsetHeight;
+    const rows = ship.cells.map((c) => c.y);
+    const below = r.top - wrap.top + (Math.max(...rows) + 1) * size + 6;
+    const above = r.top - wrap.top + Math.min(...rows) * size - h - 6;
+    const top = below + h <= wrap.height ? below : above >= 0 ? above : wrap.height - h;
+    cellMenu.style.left = `${Math.max(0, Math.min(wrap.width - w, cx - w / 2))}px`;
+    cellMenu.style.top = `${top}px`;
+  }
 
   function render() {
-    const cells = preset().cells;
-    coins.textContent = save.coins;
-    if (picked && !cells.includes(picked)) picked = null;
-    if (!bits[part] || bits[part].kind === 'core') part = liveBits(data).find((b) => b.kind !== 'core')?.id;
-
-    chips.replaceChildren(
-      ...save.presets.map((p, i) => el('button', {
-        class: `chip${i === save.active ? ' on' : ''}`,
-        onclick: () => { save.active = i; picked = null; changed(); },
-      }, p.name)),
-      el('button', {
-        class: 'chip add', 'aria-label': 'New ship',
-        onclick: () => {
-          if (save.presets.length >= MAX_PRESETS) return toast(`Max ${MAX_PRESETS} presets`);
-          save.presets.push({ name: `Ship ${save.presets.length + 1}`, cells: [coreCell()] });
-          save.active = save.presets.length - 1;
-          changed();
-        },
-      }, '+'));
-
-    buildBtn.classList.toggle('on', tool === 'build');
-    eraseBtn.classList.toggle('on', tool === 'erase');
-    mirrorBtn.classList.toggle('on', mirror);
-
-    const turnable = picked && !isStructural(bits[picked.id]) && bits[picked.id].kind !== 'shield';
-    rotateBtn.disabled = !turnable;
-    removeBtn.disabled = !picked || picked.id === 'core';
-
-    const { kept: flying, removed: adrift } = splitConnected(cells, bits);
-    const s = shipStats(flying, bits, data.settings);
-    const speed = Math.round((s.thrust + (bits.core?.thrust || 0)) / (s.mass * 1.5));
-    const engines = flying.some((c) => bits[c.id].kind === 'propeller');
-    const weapons = flying.some((c) => ['laser', 'spike', 'turret'].includes(bits[c.id].kind));
-    stats.replaceChildren(
-      ...[['BITS', s.count], ['HP', Math.round(s.hp)], ['SPEED', speed], ['DPS', Math.round(s.dps)], ['SHIELD', s.shield], ['BOUNTY', s.bounty]]
-        .map(([k, v]) => el('div', {}, el('small', {}, k), el('b', {}, String(v)))));
-    warning = adrift.length ? `${count(adrift.length)}.` : !engines ? 'No propellers: you will crawl.' : !weapons ? 'No weapons: add a laser or a spike.' : '';
-    gridWrap.dataset.warn = warning;
-
-    const b = bits[part];
-    if (b) {
-      const keep = data.settings.starter[part] || 0;
-      detail.replaceChildren(
-        el('div', { class: 'detail-text' },
-          el('h3', {}, b.name),
-          el('p', { class: 'desc' }, b.desc || ''),
-          el('p', { class: 'dim' }, facts(b))),
-        el('div', { class: 'detail-buttons' },
-          el('button', { class: 'btn small primary', onclick: () => buy(part) }, `BUY ${Math.round(b.cost)}`, el('i', { class: 'coin' })),
-          el('button', { class: 'btn tiny', disabled: owned(part) <= keep, onclick: () => sell(part) }, 'SELL')));
-    }
-
+    if (!ship) return;
+    if (picked && !ship.cells.includes(picked)) picked = null;
+    coins.textContent = ship.coins;
+    const chosen = part && bits[part];
+    tip.textContent = picked ? `${picked.bit.name} · ${Math.round((picked.left / picked.art.total) * 100)}%${picked.hp <= 0 ? ' · broken' : ''}`
+      : chosen ? `${chosen.name}: ${chosen.desc || ''}`
+        : 'Tap a bit to edit it, or pick one below to add it.';
     const scroll = parts.scrollLeft;
-    parts.replaceChildren(...liveBits(data).filter((x) => x.kind !== 'core').map((x) =>
-      el('button', {
-        class: `part${x.id === part ? ' on' : ''}${free(x.id) <= 0 ? ' empty' : ''}`,
-        onclick: () => { part = x.id; tool = 'build'; picked = null; play('click'); render(); },
-      },
-        el('img', { src: spriteURL(x.sprite), alt: '' }),
-        el('span', {}, x.name),
-        el('small', {}, `${Math.max(0, free(x.id))}/${owned(x.id)} free`),
-        el('small', { class: 'price' }, String(Math.round(x.cost)), el('i', { class: 'coin' })))));
+    parts.replaceChildren(...liveBits(data).filter((b) => b.kind !== 'core').map((b) => el('button', {
+      class: `part${b.id === part ? ' on' : ''}${ship.coins < buyCost(b) ? ' empty' : ''}`, 'data-part': b.id,
+      onclick: () => { part = part === b.id ? null : b.id; picked = null; play('click'); render(); },
+    },
+    el('img', { src: spriteURL(b.sprite), alt: '' }),
+    el('span', {}, b.name),
+    el('small', { class: 'price' }, String(buyCost(b)), coin()))));
     parts.scrollLeft = scroll;
-
     drawGrid();
+    drawMenu();
   }
 
-  new ResizeObserver(() => { if (!root.hidden) drawGrid(); }).observe(gridWrap);
-  return { show: () => { picked = null; render(); requestAnimationFrame(drawGrid); } };
+  new ResizeObserver(() => { if (!root.hidden) render(); }).observe(gridWrap);
+  return { open, tick, finish };
 }

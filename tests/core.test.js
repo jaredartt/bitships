@@ -2,9 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bitMap, mergeData } from '../js/data.js';
-import { coinReward, canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
+import { canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
 import { actionsFor, fitButtons, createInput } from '../js/input.js';
-import { starterCells, fitToInventory, loadSave, rookieCells } from '../js/save.js';
+import { starterCells, fitToStock, rookieCells } from '../js/save.js';
+import { levelOf, award, canAttach, addBit, removeBit, mend, turnBit, settle, looseBits } from '../js/levels.js';
+import { shopBot } from '../js/bots.js';
 import { createWorld, makeShip, step, damageCell, pixelAt, cellWorld, finalDamage } from '../js/world.js';
 import { generateShip, spawnBot, thinkBot } from '../js/bots.js';
 
@@ -19,9 +21,19 @@ test('every bit has 64 pixels', () => {
   for (const b of Object.values(bits)) assert.equal(b.sprite.length, 64, b.id);
 });
 
-test('coin reward: 1 per core, +1 for every 5 extra bits', () => {
-  const s = data.settings;
-  assert.deepEqual([1, 5, 6, 10, 11, 21].map((n) => coinReward(n, s)), [1, 1, 2, 2, 3, 5]);
+test('ten XP make a level, and each level pays a coin and opens the garage', () => {
+  const w = world();
+  const a = makeShip(w, starterCells(), { x: 300, y: 300 });
+  const b = makeShip(w, [coreCell()], { x: 600, y: 600 });
+  assert.equal(levelOf(9, data.settings), 1);
+  award(w, a, b, 9);
+  assert.deepEqual([a.coins, a.shop], [0, false]);
+  award(w, a, b, 1);
+  assert.deepEqual([levelOf(a.xp, data.settings), a.coins, a.shop], [2, 1, true]);
+  award(w, a, b, 25);
+  assert.equal(a.coins, 3);
+  award(w, a, a, 50);
+  assert.equal(a.xp, 35, 'nothing for hurting yourself');
 });
 
 test('bits only attach to the core or connectors', () => {
@@ -37,10 +49,10 @@ test('losing a connector drops what hangs from it', () => {
   assert.equal(sanitizeCells(starterCells(), bits).length, 8);
 });
 
-test('a preset cannot use more bits than owned', () => {
-  const cells = fitToInventory(starterCells(), { connector: 1, propeller: 2, laser: 3 }, bits);
+test('the starting ship never has more bits than the starter allows', () => {
+  const cells = fitToStock(starterCells(), { connector: 1, propeller: 2, laser: 3 }, bits);
   assert.equal(cells.filter((c) => c.id === 'connector').length, 1);
-  // The parts left hanging stay on the preset, but they would not fly.
+  // The parts left hanging would not fly.
   assert.equal(cells.filter((c) => c.id === 'propeller').length, 2);
   assert.equal(splitConnected(cells, bits).kept.filter((c) => c.id === 'propeller').length, 1);
 });
@@ -81,8 +93,7 @@ test('lasers destroy a core and credit the killer', () => {
     b.x = 900; b.y = 820; b.vx = b.vy = 0;
   }
   assert.equal(deaths[0]?.killer, a);
-  assert.equal(deaths[0].reward, 1);
-  assert.equal(coinReward(a.startCount, data.settings), 2);
+  assert.equal(a.xp, 5, 'five XP for a core');
   assert.equal(b.dead, true);
 });
 
@@ -282,14 +293,7 @@ test('what a breaking shield does not stop goes through', () => {
   assert.ok(gen.left < gen.art.total);
 });
 
-test('the starter bits can never run out, and they make an armed ship', () => {
-  globalThis.localStorage = {
-    getItem: () => JSON.stringify({ coins: 0, inventory: { connector: 0 }, presets: [{ name: 'Empty', cells: [coreCell()] }], active: 0 }),
-    setItem() {},
-  };
-  const save = loadSave(data, bits);
-  delete globalThis.localStorage;
-  assert.deepEqual(save.inventory, data.settings.starter);
+test('every match starts with the same armed ship', () => {
   const rookie = rookieCells(data, bits);
   assert.equal(rookie.length, 8);
   assert.ok(rookie.some((c) => bits[c.id].kind === 'laser'));
@@ -466,34 +470,45 @@ test('a newer thumb takes over a stick that was left stuck', () => {
   assert.equal(input.read(null).mx, 0);
 });
 
-test('ten calm seconds, then the ship grows back bit by bit, connectors first', () => {
+const whole = (c) => c.left === c.art.total && c.hp === c.maxHp && !c.off;
+
+test('after ten calm seconds working bits heal one by one, connectors first', () => {
   const w = world();
-  const design = [coreCell(), up('connector', 0, -1), up('connector', 0, -2), up('laser', 1, 0), up('laser', 0, -3)];
-  const ship = makeShip(w, design, { x: 500, y: 500 });
+  const ship = makeShip(w, [coreCell(), up('connector', 0, -1), up('connector', 0, -2), up('laser', 1, 0)], { x: 500, y: 500 });
   ship.invuln = 0;
-  const pixelsAtStart = pixels(ship);
-  const inner = ship.cells.find((c) => c.x === C && c.y === C - 1);
-  damageCell(w, ship, inner, 500, null);          // everything beyond it falls off
-  damageCell(w, ship, ship.core, 20, null);
-  runFor(w, 0.1);
-  assert.equal(ship.cells.length, 2, 'core and the side laser are left');
+  const [core, near, far, side] = ship.cells;
+  for (const c of [side, far, near]) damageCell(w, ship, c, c.bit.hp * 0.35, null);
+  assert.ok([near, far, side].every((c) => c.hp > 0 && !whole(c)));
   runFor(w, 9.5);
-  assert.ok(pixels(ship) < pixelsAtStart / 2, 'nothing before ten seconds');
+  assert.ok([near, far, side].every((c) => !whole(c)), 'nothing before ten seconds');
   const order = [];
-  const seen = new Set(ship.cells.map((c) => `${c.x - C},${c.y - C}`));
   let partial = false;
-  for (let i = 0; i < 60 * 6; i++) {
+  const before = near.left;
+  for (let i = 0; i < 60 * 5; i++) {
     step(w, 1 / 60);
-    for (const c of ship.cells) {
-      const key = `${c.x - C},${c.y - C}`;
-      if (!seen.has(key)) { seen.add(key); order.push(key); }
-      if (c.left > 0 && c.left < c.art.total) partial = true;
-    }
+    for (const [name, c] of [['near', near], ['far', far], ['side', side]]) if (whole(c) && !order.includes(name)) order.push(name);
+    if (near.left > before && near.left < near.art.total) partial = true;
   }
-  assert.deepEqual(order, ['0,-1', '0,-2', '0,-3']);
+  assert.deepEqual(order, ['near', 'far', 'side']);
   assert.ok(partial, 'pixels appear little by little');
-  assert.equal(pixels(ship), pixelsAtStart);
-  assert.ok(ship.cells.every((c) => c.hp === c.maxHp && !c.off));
+  assert.ok(whole(core));
+});
+
+test('a destroyed bit never grows back, whether it stayed or fell off', () => {
+  const w = world();
+  const foe = makeShip(w, [coreCell()], { x: 900, y: 900 });
+  const ship = makeShip(w, [coreCell(), up('connector', 0, -1), up('laser', 0, -2), up('laser', 1, 0)], { x: 500, y: 500 });
+  ship.invuln = 0;
+  const [, box, , side] = ship.cells;
+  damageCell(w, ship, box, 500, foe);
+  damageCell(w, ship, side, side.bit.hp * 1.25, foe);
+  runFor(w, 0.1);
+  assert.equal(ship.cells.includes(box), false);
+  assert.equal(foe.xp, 3, 'the connector, what hung from it and the side laser');
+  const left = side.left;
+  assert.ok(side.hp === 0 && left > 0);
+  runFor(w, 20);
+  assert.deepEqual([ship.cells.length, side.left, side.hp], [2, left, 0]);
 });
 
 test('one bit takes a second, and damage starts the wait again', () => {
@@ -511,4 +526,63 @@ test('one bit takes a second, and damage starts the wait again', () => {
   assert.equal(box.left, again);
   runFor(w, 6.1);
   assert.equal(box.left, box.art.total);
+});
+
+test('in the garage: repair, turn 45 degrees, add and delete', () => {
+  const w = world();
+  const ship = makeShip(w, [coreCell(), up('connector', 0, -1), up('laser', 0, -2)], { x: 500, y: 500 });
+  ship.invuln = 0;
+  const [core, box, gun] = ship.cells;
+  damageCell(w, ship, gun, gun.bit.hp * 1.25, null);
+  assert.equal(gun.hp, 0);
+
+  const holes = [...gun.px];
+  for (let i = 0; i < 8; i++) {
+    turnBit(ship, gun);
+    assert.equal(gun.rot, ((i + 1) % 8) / 2);
+    assert.equal(gun.hp, 0, 'turning never heals');
+  }
+  assert.deepEqual([...gun.px], holes, 'a full circle changes nothing');
+
+  mend(ship, gun);
+  assert.ok(whole(gun));
+  turnBit(ship, gun);
+  assert.ok(whole(gun), 'a turned bit is still whole');
+  assert.equal(gun.rot, 0.5);
+
+  assert.equal(canAttach(bits, ship, C, C - 3, 'laser'), false, 'guns hold nothing');
+  assert.ok(addBit(w, ship, C + 1, C, 'propeller'));
+  assert.equal(addBit(w, ship, C + 1, C, 'propeller'), null);
+  assert.equal(removeBit(ship, core), false);
+  removeBit(ship, box);
+  assert.deepEqual(looseBits(w, ship), [gun]);
+  settle(w, ship);
+  assert.equal(ship.cells.includes(gun), false);
+  assert.equal(ship.cells.length, 2);
+});
+
+test('a shot fired after turning 45 degrees flies diagonally', () => {
+  const w = world();
+  const ship = makeShip(w, [coreCell(), up('laser', 0, -1)], { x: 500, y: 500 });
+  turnBit(ship, ship.cells[1]);
+  ship.input.fire = true;
+  step(w, 1 / 60);
+  const [shot] = w.shots;
+  assert.ok(shot.vx > 100 && shot.vy < -100, `${shot.vx} ${shot.vy}`);
+});
+
+test('bots spend their coins: repairs first, then something new', () => {
+  const w = world();
+  const bot = spawnBot(w, 8);
+  const gun = bot.cells.find((c) => c.bit.kind === 'laser' || c.bit.kind === 'spike');
+  bot.invuln = 0;
+  damageCell(w, bot, gun, gun.bit.hp * 1.25, null);
+  assert.equal(gun.hp, 0);
+  bot.coins = 1;
+  assert.ok(shopBot(w, bot));
+  assert.ok(whole(gun) && bot.coins === 0);
+  const count = bot.cells.length;
+  for (let i = 0; i < 200 && bot.cells.length === count; i++) { bot.coins = 30; shopBot(w, bot); }
+  assert.equal(bot.cells.length, count + 1);
+  assert.ok(bot.coins < 30);
 });

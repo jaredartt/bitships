@@ -190,10 +190,9 @@ function repair(world, ship, cell, dt) {
     cell.charge -= 1;
     // The most damaged neighbour goes first (itself included).
     const target = ship.cells
-      .filter((c) => Math.abs(c.x - cell.x) <= 1 && Math.abs(c.y - cell.y) <= 1 && c.left < c.art.total)
+      .filter((c) => c.hp > 0 && Math.abs(c.x - cell.x) <= 1 && Math.abs(c.y - cell.y) <= 1 && c.left < c.art.total)
       .sort((a, b) => a.left / a.art.total - b.left / b.art.total)[0];
     if (!target || !regrow(target)) return;
-    if (target.hp > 0) target.off = false;
     ship.version++;
     ship.healed = true;
     if (world.rng() < 0.25) {

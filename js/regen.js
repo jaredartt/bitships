@@ -1,36 +1,37 @@
 // Self-repair, the same for every ship. No DOM.
-// After a while without damage a ship rebuilds itself, one bit at a time and
+// After a while without damage the bits that still work heal, one at a time and
 // pixel by pixel: the core, then connectors outwards, then everything else.
-import { GRID, DIRS, TILE, isStructural } from './ship.js';
-import { updateHp, EDGES } from './pixels.js';
-import { makeCell, recompute, cellWorld } from './world.js';
+// A bit that stopped working, or fell off, never comes back on its own.
+import { DIRS, TILE, isStructural } from './ship.js';
+import { updateHp } from './pixels.js';
+import { recompute, cellWorld } from './world.js';
 
 export const REGEN_DELAY = 10;   // seconds without damage
 export const REGEN_TIME = 1;     // seconds per bit
 
 const N = TILE;
 
-/** The ship as it was built, in the order it grows back. */
+/** The bits of a ship in the order they heal. */
 export function regrowthPlan(cells, bits) {
   const at = new Map(cells.map((c) => [`${c.x},${c.y}`, c]));
   const core = cells.find((c) => bits[c.id].kind === 'core');
-  const plan = [{ x: core.x, y: core.y, id: core.id, rot: core.rot, depth: 0, parent: null, dir: 0 }];
-  const seen = new Set([core]);
-  for (const entry of plan) {
-    if (!isStructural(bits[entry.id])) continue;
-    DIRS.forEach(([dx, dy], dir) => {
-      const c = at.get(`${entry.x + dx},${entry.y + dy}`);
-      if (!c || seen.has(c)) return;
-      seen.add(c);
-      plan.push({ x: c.x, y: c.y, id: c.id, rot: c.rot, depth: entry.depth + 1, parent: entry, dir });
-    });
+  const depth = new Map([[core, 0]]);
+  const queue = [core];
+  for (const cell of queue) {
+    if (!isStructural(bits[cell.id])) continue;
+    for (const [dx, dy] of DIRS) {
+      const next = at.get(`${cell.x + dx},${cell.y + dy}`);
+      if (!next || depth.has(next)) continue;
+      depth.set(next, depth.get(cell) + 1);
+      queue.push(next);
+    }
   }
-  const rank = (e) => (isStructural(bits[e.id]) ? 0 : 1);
-  return plan.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
+  const rank = (c) => (isStructural(bits[c.id]) ? 0 : 1);
+  return queue.sort((a, b) => rank(a) - rank(b) || depth.get(a) - depth.get(b));
 }
 
-/** The missing pixels of a bit, spreading from what is left (or from its parent). */
-function growthOrder(cell, parent, dir) {
+/** The missing pixels of a bit, spreading from what is left. */
+function growthOrder(cell) {
   const seen = Uint8Array.from(cell.px);
   const queue = [...cell.px.keys()].filter((i) => cell.px[i]);
   const spread = (from) => {
@@ -46,15 +47,6 @@ function growthOrder(cell, parent, dir) {
       }
     }
   };
-  // How far a pixel is from the side that holds this bit.
-  const away = (i) => [(i / N) | 0, N - 1 - (i % N), N - 1 - ((i / N) | 0), i % N][parent ? (dir + 2) % 4 : 0];
-  if (!queue.length) {
-    const joints = parent ? EDGES[dir].filter(([a, b]) => parent.art.solid[a] && cell.art.solid[b]).map(([, b]) => b) : [];
-    const seed = joints[joints.length >> 1]
-      ?? [...cell.art.solid.keys()].filter((i) => cell.art.solid[i]).sort((a, b) => away(a) - away(b))[0];
-    seen[seed] = 1;
-    queue.push(seed);
-  }
   spread(0);
   // Drawings made of separate islands: start the others too.
   for (let i = 0; i < N * N; i++) {
@@ -67,30 +59,17 @@ function growthOrder(cell, parent, dir) {
 }
 
 function nextJob(world, ship) {
-  const find = (e) => ship.grid[e.y * GRID + e.x];
-  for (const entry of ship.plan) {
-    let cell = find(entry);
-    if (cell && cell.left >= cell.art.total) continue;
-    const parent = entry.parent && find(entry.parent);
-    if (!cell) {
-      if (!parent || parent.hp <= 0) continue;
-      cell = makeCell(world.bits, entry);
-      cell.px.fill(0);
-      Object.assign(cell, { left: 0, hp: 0, off: true, shield: 0, shieldDown: cell.bit.kind === 'shield' });
-      ship.cells.push(cell);
-    }
-    return { cell, order: growthOrder(cell, parent, entry.dir), done: 0, time: 0 };
-  }
-  return null;
+  const cell = regrowthPlan(ship.cells, world.bits).find((c) => c.hp > 0 && c.left < c.art.total);
+  return cell ? { cell, order: growthOrder(cell), done: 0, time: 0 } : null;
 }
 
 export function regenerate(world, ship, dt) {
   ship.calm += dt;
   if (ship.calm < (world.settings.regenDelay ?? REGEN_DELAY)) { ship.job = null; return; }
-  if (!ship.job || !ship.cells.includes(ship.job.cell)) {
+  if (!ship.job || !ship.cells.includes(ship.job.cell) || ship.job.cell.hp <= 0) {
     // Dents that cost no pixel mend at once.
     for (const c of ship.cells) {
-      if (c.wear > 0) { c.wear = 0; updateHp(c); }
+      if (c.wear > 0 && c.hp > 0) { c.wear = 0; updateHp(c); }
     }
     ship.job = nextJob(world, ship);
   }
@@ -106,7 +85,6 @@ export function regenerate(world, ship, dt) {
     }
     cell.wear = 0;
     updateHp(cell);
-    if (cell.hp > 0) cell.off = false;
     cell.fresh = order.slice(Math.max(0, job.done - 5), job.done);   // these glow
     recompute(ship);
   }
