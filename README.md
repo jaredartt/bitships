@@ -1,1 +1,32 @@
-# bitships
+# BITSHIPS
+
+Juego de navegador pixelart, top-down y con físicas: construyes tu nave con **bits** de 8×8, entras en una arena llena de bots y destrozas sus cores para ganar coins.
+
+## Cómo se juega
+
+- **Móvil:** pulgar izquierdo para moverte, pulgar derecho para apuntar y disparar.
+- **Ordenador:** WASD + ratón.
+- **Garage:** compra bits y monta hasta 8 naves. Los bits solo se enganchan al core o a conectores.
+- **Coins:** 1 por core destruido, +1 por cada 5 bits extra de la nave destruida.
+
+Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a pantalla completa.
+
+## Admin (`admin.html`, botón ADMIN del menú)
+
+- **Bits:** pinta cada bit, cambia coste, resistencia, daño, peso, etc. Crea o borra bits.
+- **World:** color de fondo (hex o selector), estrellas, arena, bots y reglas de coins.
+- **Data:** publicar, copia de seguridad y trucos para probar.
+
+Los cambios se guardan al momento **en ese dispositivo**. Para que queden en el repo (y en todos tus dispositivos) usa **PUBLISH** con un token de GitHub *fine-grained* limitado a este repo, con permiso **Contents: Read and write**.
+
+## Para desarrollar
+
+Sin build: HTML + JavaScript. Los datos del juego están en `data/gamedata.json`.
+
+```bash
+npm test
+```
+
+```bash
+python3 -m http.server
+```

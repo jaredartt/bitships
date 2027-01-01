@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>BITSHIPS</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body class="game">
+<canvas id="arena"></canvas>
+<div id="stick-move" class="stick" hidden><i></i></div>
+<div id="stick-aim" class="stick aim" hidden><i></i></div>
+
+<section id="menu" class="screen" hidden>
+  <div class="logo">BIT<span>SHIPS</span></div>
+  <p class="tag">Build it. Fly it. Break their core.</p>
+  <canvas id="menu-ship" width="90" height="90"></canvas>
+  <div class="coins big"><i class="coin"></i><b data-coins>0</b></div>
+  <div class="stack">
+    <button class="btn primary" data-go="lobby">PLAY</button>
+    <button class="btn" data-go="garage">GARAGE</button>
+  </div>
+  <div class="row foot">
+    <button class="btn small ghost" id="mute">SOUND: ON</button>
+    <a class="btn small ghost" href="admin.html">ADMIN</a>
+  </div>
+</section>
+
+<section id="lobby" class="screen" hidden>
+  <div class="panel">
+    <h2>LOBBY</h2>
+    <p class="sub">Local server · <b id="lobby-count">0</b> bot pilots</p>
+    <ul id="lobby-list"></ul>
+    <p class="sub">Your ship</p>
+    <div id="lobby-presets" class="chips"></div>
+    <button class="btn primary" id="launch">LAUNCH</button>
+    <div class="row">
+      <button class="btn small" data-go="menu">BACK</button>
+      <button class="btn small" data-go="garage">GARAGE</button>
+    </div>
+    <p class="hint">Left thumb flies. Right thumb aims and fires.<br>Keyboard: WASD + mouse.</p>
+  </div>
+</section>
+
+<section id="garage" class="screen solid" hidden></section>
+
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="coins"><i class="coin"></i><b data-coins>0</b></div>
+      <div class="kills">CORES <b id="kills">0</b></div>
+      <button class="btn small ghost" id="leave">EXIT</button>
+    </div>
+    <div class="hud-right">
+      <ol id="leaders"></ol>
+      <canvas id="minimap" width="96" height="96"></canvas>
+    </div>
+  </div>
+  <div id="feed"></div>
+</div>
+
+<section id="death" class="screen" hidden>
+  <div class="panel">
+    <h2 class="danger">CORE DESTROYED</h2>
+    <p id="death-by" class="sub"></p>
+    <dl>
+      <dt>Cores destroyed</dt><dd id="death-kills">0</dd>
+      <dt>Coins earned</dt><dd id="death-coins">0</dd>
+      <dt>Time alive</dt><dd id="death-time">0:00</dd>
+    </dl>
+    <button class="btn primary" id="respawn">RESPAWN</button>
+    <div class="row">
+      <button class="btn small" data-go="garage">GARAGE</button>
+      <button class="btn small" data-go="menu">MENU</button>
+    </div>
+  </div>
+</section>
+
+<div id="toast" role="status"></div>
+<noscript>BITSHIPS needs JavaScript.</noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
