@@ -3,7 +3,7 @@ import { loadData, bitMap } from './data.js';
 import { loadSave, persist, fitToInventory, rookieCells } from './save.js';
 import { buildSprites, drawRotated, makeCanvas, outlined } from './sprites.js';
 import { createWorld, makeShip, step, findSpawn } from './world.js';
-import { spawnBot, thinkBot, retireBots, isArmed } from './bots.js';
+import { spawnBot, thinkBot, retireBots, isArmed, WEAPONS } from './bots.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createGarage } from './garage.js';
@@ -14,6 +14,7 @@ import { el, toast } from './ui.js';
 const $ = (id) => document.getElementById(id);
 const SCREENS = ['menu', 'lobby', 'garage', 'death'];
 const STEP = 1 / 60;
+const SHOT_SOUNDS = { rocket: 'rocket', flame: 'flame', mine: 'click', tesla: 'zap' };
 
 let data, bits, sprites, save, renderer, input, garage;
 let world = null;
@@ -103,7 +104,7 @@ function launch() {
   if (!world) newArena();
   let { kept: cells, removed: loose } = splitConnected(fitToInventory(save.presets[save.active].cells, save.inventory, bits), bits);
   // A ship that cannot fight cannot earn coins: lend the free one instead.
-  const unarmed = !cells.some((c) => ['laser', 'spike'].includes(bits[c.id].kind));
+  const unarmed = !cells.some((c) => WEAPONS.includes(bits[c.id].kind));
   if (unarmed) cells = rookieCells(data, bits);
   const pos = findSpawn(world);
   player = makeShip(world, cells, { ...pos, name: 'YOU', isPlayer: true });
@@ -124,7 +125,10 @@ function onEvent(e) {
   if (screen !== 'game' && screen !== 'death') return;
   const dist = Math.hypot(e.x - renderer.cam.x, e.y - renderer.cam.y);
   const volume = e.ship === player ? 1 : Math.max(0, 1 - dist / 260) * 0.6;
-  if (e.type === 'shot') audio.play(e.big ? 'bigShot' : 'shot', volume);
+  if (e.type === 'shot') audio.play(SHOT_SOUNDS[e.sound] || (e.big ? 'bigShot' : 'shot'), volume);
+  else if (e.type === 'boom') audio.play('boom', volume * 0.7);
+  else if (e.type === 'zap') audio.play('zap', volume * 0.7);
+  else if (e.type === 'pulse') audio.play('pulse', volume);
   else if (e.type === 'hit') audio.play('hit', volume);
   else if (e.type === 'shield') audio.play('shield', volume);
   else if (e.type === 'break') audio.play('break', volume);
@@ -162,7 +166,7 @@ function tick() {
   retireBots(world, player && !player.dead ? player : renderer.cam);
   if (player && !player.dead && run.armed && !isArmed(player)) {
     run.armed = false;
-    toast('No weapons left! Ram them, or pause and exit.');
+    toast('No weapons! Stay out of fire to grow them back.');
   }
   const bots = world.ships.filter((s) => s.brain).length;
   while (bots + respawns.length < data.settings.botCount) respawns.push(world.time + 2 + Math.random() * 3);

@@ -2,6 +2,8 @@
 // Units: 1 = one art pixel, a bit is TILE (8) units wide, time in seconds.
 import { TILE, CENTER, GRID, coinReward } from './ship.js';
 import { initPixels, carve, findLoose, quarters, updateHp } from './pixels.js';
+import { runGear, updateShots } from './weapons.js';
+import { regenerate, regrowthPlan } from './regen.js';
 
 const HALF = TILE / 2;
 const BIT_R = 3.9;               // rough radius of one bit
@@ -10,7 +12,6 @@ const ANG_DRAG = 3.5;
 const CORE_TURN = 10;            // rad/s² the core's gyro can give a tiny ship
 const SPIKE_COOLDOWN = 0.45;
 const RAM_THRESHOLD = 45;        // impact speed where bumping starts to hurt
-const SHIELD_DELAY = 2.2;
 const SPAWN_SHIELD = 2.5;
 
 /** Seconds a fresh wound takes to fade from hot orange to scorched. */
@@ -54,27 +55,36 @@ export function createWorld({ bits, settings, rng = Math.random }) {
   };
 }
 
+/** One bit on a ship, whole and ready. */
+export function makeCell(bits, { x, y, id, rot }) {
+  const bit = bits[id];
+  const cell = {
+    x, y, id, rot, bit,
+    cool: 0, flash: 0, throttle: 0,
+    shield: bit.kind === 'shield' ? bit.shield : 0,
+    shieldWait: 0, shieldDown: false, shieldHit: 0, up: false,
+    aim: 0, charge: 0,
+  };
+  initPixels(cell);
+  return cell;
+}
+
 export function makeShip(world, cells, { x, y, angle = 0, name = 'Pilot', isPlayer = false } = {}) {
   const ship = {
     id: world.nextId++,
     name, isPlayer,
     x, y, vx: 0, vy: 0, angle, w: 0,
-    cells: cells.map((c) => {
-      const bit = world.bits[c.id];
-      const cell = {
-        x: c.x, y: c.y, id: c.id, rot: c.rot, bit,
-        cool: 0, flash: 0, throttle: 0,
-        shield: bit.kind === 'shield' ? bit.shield : 0,
-        shieldWait: 0, shieldDown: false, shieldHit: 0, up: false,
-      };
-      initPixels(cell);
-      return cell;
-    }),
+    cells: cells.map((c) => makeCell(world.bits, c)),
+    plan: regrowthPlan(cells, world.bits),
+    calm: 0,             // seconds since the last damage
+    job: null,           // the bit growing back
     startCount: cells.length,
     // fire: every weapon; arms: { bitId: true } for some of them.
     input: { mx: 0, my: 0, aim: null, fire: false, arms: null, shields: false, boost: false },
     fuel: 1,
     boosting: false,
+    cloak: 0,            // seconds left invisible
+    stun: 0,             // seconds left knocked out by an EMP
     dead: false,
     invuln: SPAWN_SHIELD,
     spikeTimers: new Map(),
@@ -145,10 +155,11 @@ function drive(world, ship, dt) {
   if (aim !== null && aim !== undefined) target = aim;
   else if (moving) target = Math.atan2(mx, -my);
 
+  const gyros = Math.min(2, ship.cells.filter((c) => c.bit.kind === 'gyro' && c.hp > 0).length);
   let turn = clamp(-ship.w / 4, -1, 1);
   if (target !== null) {
     const err = wrapAngle(target - ship.angle);
-    const wanted = clamp(err * 6, -6, 6);
+    const wanted = clamp(err * 6, -6 - gyros * 1.5, 6 + gyros * 1.5);
     turn = clamp((wanted - ship.w) / 1.5, -1, 1);
   }
 
@@ -185,7 +196,7 @@ function drive(world, ship, dt) {
   const wy = fx * sin + fy * cos;
   ship.vx += (wx / ship.mass) * dt;
   ship.vy += (wy / ship.mass) * dt;
-  const gyro = CORE_TURN / (1 + ship.inertia / 9000);
+  const gyro = (CORE_TURN * (1 + gyros * 0.6)) / (1 + ship.inertia / 9000);
   ship.w += (turn * gyro + (torque / ship.inertia) * 0.6) * dt;
 }
 
@@ -249,13 +260,16 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
     const len = Math.hypot(hit.dx, hit.dy) || 1;
     du = (hit.dx * cos + hit.dy * sin) / len;
     dv = (-hit.dx * sin + hit.dy * cos) / len;
-    vx = hit.dx; vy = hit.dy;
+    // Torn pixels spray back at a bolt, and outwards from an explosion.
+    const kick = hit.blast ? 170 / len : -0.16;
+    vx = hit.dx * kick; vy = hit.dy * kick;
   }
   const { damage, crit } = finalDamage(amount, world.rng);
   // The core soaks up everything: it cannot be drilled once and then ignored.
   const radius = cell.bit.kind === 'core' ? 0 : hit?.radius || 0;
   const { removed, spare } = carve(cell, damage, u, v, du, dv, world.rng, radius);
   cell.flash = FLASH;
+  ship.calm = 0;        // hurt: self-repair starts over
   ship.version++;
   ship.dirty = true;
   if (attacker && attacker !== ship) ship.lastHitBy = attacker;
@@ -267,91 +281,6 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
   }
   // Undo this hit's roll, so the next bit does not roll on top of it.
   return spare * (amount / damage);
-}
-
-function fireLasers(world, ship) {
-  for (const c of ship.cells) {
-    if (c.bit.kind !== 'laser' || c.hp <= 0 || c.cool > 0) continue;
-    if (!ship.input.fire && !ship.input.arms?.[c.id]) continue;
-    const p = cellWorld(ship, c);
-    const d = dirWorld(ship, c.rot);
-    const speed = c.bit.speed || 220;
-    world.shots.push({
-      x: p.x + d.x * HALF, y: p.y + d.y * HALF,
-      vx: d.x * speed + ship.vx * 0.5, vy: d.y * speed + ship.vy * 0.5,
-      life: (c.bit.range || 160) / speed,
-      damage: c.bit.damage || 0,
-      color: c.bit.fx || '#ff3b5c',
-      big: (c.bit.damage || 0) >= 14,
-      owner: ship,
-    });
-    c.cool = Math.max(0.05, c.bit.cooldown || 0.5);
-    ship.vx -= (d.x * (c.bit.damage || 0) * 0.5) / ship.mass;
-    ship.vy -= (d.y * (c.bit.damage || 0) * 0.5) / ship.mass;
-    if (ship.invuln > 0.15) ship.invuln = 0.15;     // shooting ends spawn protection
-    world.events.push({ type: 'shot', x: p.x, y: p.y, ship, big: c.bit.damage >= 14 });
-  }
-}
-
-/** Returns true when the bolt is used up. */
-function shotHits(world, shot) {
-  for (const ship of world.ships) {
-    if (ship === shot.owner || ship.dead) continue;
-    const dx = shot.x - ship.x, dy = shot.y - ship.y;
-    const reach = ship.reach + 2;
-    if (dx * dx + dy * dy > reach * reach) continue;
-
-    for (const c of ship.cells) {
-      if (!c.up) continue;
-      const p = cellWorld(ship, c);
-      if (Math.hypot(shot.x - p.x, shot.y - p.y) <= (c.bit.radius || 16)) {
-        const { damage, crit } = finalDamage(shot.damage, world.rng);
-        const spare = (damage - c.shield) * (shot.damage / damage);
-        c.shield -= damage;
-        c.shieldWait = SHIELD_DELAY;
-        c.shieldHit = 0.2;
-        if (c.shield <= 0) { c.shield = 0; c.shieldDown = true; c.up = false; }
-        ship.lastHitBy = shot.owner;
-        world.events.push({ type: 'shield', x: shot.x, y: shot.y, ship, color: c.bit.fx, damage, crit, impact: damage / c.bit.shield });
-        if (spare < 1) return true;
-        shot.damage = spare;       // the shield broke and did not stop it all
-        return false;
-      }
-    }
-
-    // The bolt has some width; only real pixels stop it, holes let it through.
-    const speed = Math.hypot(shot.vx, shot.vy) || 1;
-    const half = shot.big ? 1.4 : 0.8;
-    for (const side of [0, -half, half]) {
-      const x = shot.x - (shot.vy / speed) * side, y = shot.y + (shot.vx / speed) * side;
-      const found = pixelAt(ship, x, y);
-      if (!found) continue;
-      const spare = damageCell(world, ship, found.cell, shot.damage, shot.owner,
-        { x: shot.x, y: shot.y, dx: shot.vx, dy: shot.vy, radius: shot.big ? 3 : 2 });
-      if (spare < 1) return true;
-      shot.damage = spare;       // enough punch left to keep going
-      return false;
-    }
-  }
-  return false;
-}
-
-function updateShots(world, dt) {
-  const alive = [];
-  for (const shot of world.shots) {
-    shot.life -= dt;
-    const dist = Math.hypot(shot.vx, shot.vy) * dt;
-    const steps = Math.max(1, Math.ceil(dist / 3));
-    let hit = false;
-    for (let i = 0; i < steps && !hit; i++) {
-      shot.x += (shot.vx * dt) / steps;
-      shot.y += (shot.vy * dt) / steps;
-      hit = shotHits(world, shot);
-    }
-    const out = shot.x < 0 || shot.y < 0 || shot.x > world.size || shot.y > world.size;
-    if (!hit && !out && shot.life > 0) alive.push(shot);
-  }
-  world.shots = alive;
 }
 
 function collide(world, a, b) {
@@ -427,7 +356,7 @@ function spikeHit(world, attacker, spike, victim, cell, hit) {
   if (spike.bit.kind !== 'spike' || spike.hp <= 0) return;
   const key = `${victim.id}:${spike.x},${spike.y}`;
   if ((attacker.spikeTimers.get(key) || 0) > world.time) return;
-  attacker.spikeTimers.set(key, world.time + SPIKE_COOLDOWN);
+  attacker.spikeTimers.set(key, world.time + (spike.bit.hitEvery || SPIKE_COOLDOWN));
   if (attacker.invuln > 0.15) attacker.invuln = 0.15;
   damageCell(world, victim, cell, spike.bit.damage || 0, attacker, hit);
 }
@@ -451,7 +380,7 @@ function addChunk(world, ship, cell, indices, kick) {
     vy: ship.vy * 0.6 + ship.w * dx + (dy / d) * kick * (0.4 + world.rng()),
     angle: ship.angle,
     w: ((world.rng() - 0.5) * 30) / Math.sqrt(pts.length),
-    life: 2.5 + world.rng() * 2,
+    life: 2 + world.rng() * 0.6,
     // Offsets in ship orientation, so the piece starts exactly where it was.
     pixels: pts.map((p) => ({ x: (p.x - x) * cos + (p.y - y) * sin, y: -(p.x - x) * sin + (p.y - y) * cos, color: p.color })),
   });
@@ -541,9 +470,11 @@ export function step(world, dt) {
   for (const ship of world.ships) {
     if (ship.dead) continue;
     if (ship.invuln > 0) ship.invuln -= dt;
+    if (ship.stun > 0) ship.stun -= dt;
+    if (ship.cloak > 0) ship.cloak -= dt;
     const engines = ship.cells.some((c) => c.bit.kind === 'propeller' && c.hp > 0);
     // An emptied tank has to refill a little before it fires again.
-    ship.boosting = !!ship.input.boost && engines && ship.fuel > (ship.boosting ? 0 : 0.2);
+    ship.boosting = !!ship.input.boost && !(ship.stun > 0) && engines && ship.fuel > (ship.boosting ? 0 : 0.2);
     ship.fuel = clamp(ship.fuel + (ship.boosting ? -dt / BOOST_SECONDS : dt / BOOST_REFILL), 0, 1);
     for (const c of ship.cells) {
       if (c.cool > 0) c.cool -= dt;
@@ -552,7 +483,7 @@ export function step(world, dt) {
       if (c.shieldHit > 0) c.shieldHit -= dt;
       if (c.shieldWait > 0) c.shieldWait -= dt;
       // Up: it slowly runs down. Down: it recharges.
-      c.up = !!ship.input.shields && c.hp > 0 && !c.shieldDown && c.shield > 0;
+      c.up = !!ship.input.shields && !(ship.stun > 0) && c.hp > 0 && !c.shieldDown && c.shield > 0;
       if (c.up) {
         c.shield = Math.max(0, c.shield - (c.bit.shield / SHIELD_SECONDS) * dt);
         if (c.shield <= 0) { c.shieldDown = true; c.up = false; }
@@ -563,7 +494,8 @@ export function step(world, dt) {
     }
     drive(world, ship, dt);
     integrate(world, ship, dt);
-    if (ship.input.fire || ship.input.arms) fireLasers(world, ship);
+    runGear(world, ship, dt);
+    regenerate(world, ship, dt);
   }
 
   for (let i = 0; i < world.ships.length; i++) {

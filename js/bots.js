@@ -6,6 +6,7 @@ const NAMES = ['Zorg', 'PixelPete', 'Nova', 'Bitzilla', 'Kraken', 'Sputnik', 'Ve
   'Razor', 'Moth', 'Quasar', 'Blip', 'Tank', 'Viper', 'Echo', 'Nibbler', 'Astra', 'Dr.Spike', 'Lazlo', 'Mango',
   'Turbo_T', 'Ghost', 'Pickle', 'Saturn', 'Crank', 'Yuki', 'Bolt', 'Noodle', 'Hex', 'Rusty'];
 
+export const WEAPONS = ['laser', 'spike', 'turret'];
 const pick = (rng, list) => list[Math.floor(rng() * list.length)];
 
 /** Bigger ships get access to pricier bits. */
@@ -41,6 +42,7 @@ export function generateShip(bits, size, rng = Math.random) {
   const attach = (kind, rot, test = () => true) => {
     const bit = pickOfKind(rng, bits, kind, size);
     if (!bit) return false;
+    if (bit.mode === 'mine' && rot !== undefined) rot = 2;      // mines drop behind
     const open = spots((x, y) => {
       if (!test(x, y)) return false;
       if (rot === undefined) return true;
@@ -75,6 +77,11 @@ export function generateShip(bits, size, rng = Math.random) {
   const weights = style === 'rammer'
     ? [['spike', 5], ['propeller', 3], ['connector', 2], ['shield', 1], ['laser', 1]]
     : [['laser', 4], ['propeller', 2], ['connector', 2], ['spike', 2], ['shield', 1]];
+  // Only big ships carry the fancy gadgets, one of each at most.
+  const extras = size >= 14 ? ['turret', 'defense', 'repair', 'gyro', 'pulse', 'cloak'] : [];
+  for (const kind of extras) {
+    if (rng() < 0.18) attach(kind);
+  }
   const bag = weights.flatMap(([k, n]) => Array(n).fill(k));
   guard = 0;
   while (cells.length < size && guard++ < 200) {
@@ -122,7 +129,7 @@ export function spawnBot(world, playerSize) {
 function chooseTarget(world, ship) {
   let best = null, bestScore = Infinity;
   for (const other of world.ships) {
-    if (other === ship || other.dead) continue;
+    if (other === ship || other.dead || other.cloak > 0) continue;
     const d = Math.hypot(other.x - ship.x, other.y - ship.y);
     if (d > 260) continue;
     let score = d + (other.startCount - ship.startCount) * 6;
@@ -135,12 +142,12 @@ function chooseTarget(world, ship) {
   return best;
 }
 
-export const isArmed = (ship) => ship.cells.some((c) => c.hp > 0 && (c.bit.kind === 'laser' || c.bit.kind === 'spike'));
+export const isArmed = (ship) => ship.cells.some((c) => c.hp > 0 && WEAPONS.includes(c.bit.kind));
 
 /** Quietly swap out bots that lost every weapon, once the player is not looking. */
 export function retireBots(world, focus) {
   world.ships = world.ships.filter((s) => {
-    if (!s.brain || s.brain.disarmed < 12) return true;
+    if (!s.brain || s.brain.disarmed < 45) return true;      // time to grow back
     return !!focus && Math.hypot(s.x - focus.x, s.y - focus.y) < 420;
   });
 }
@@ -149,6 +156,7 @@ export function thinkBot(world, ship, dt) {
   const brain = ship.brain;
   brain.disarmed = isArmed(ship) ? 0 : (brain.disarmed || 0) + dt;
   brain.think -= dt;
+  if (brain.target?.cloak > 0) brain.target = null;
   if (brain.think <= 0) {
     brain.think = 0.25 + world.rng() * 0.3;
     brain.target = chooseTarget(world, ship);
@@ -162,11 +170,11 @@ export function thinkBot(world, ship, dt) {
   let gunRange = 0, hasSpikes = false;
   for (const c of ship.cells) {
     if (c.hp <= 0) continue;
-    if (c.bit.kind === 'laser' && c.rot === 0) gunRange = Math.max(gunRange, c.bit.range || 160);
+    if (c.bit.kind === 'laser' && c.rot === 0 && c.bit.mode !== 'mine') gunRange = Math.max(gunRange, c.bit.range || 160);
     if (c.bit.kind === 'spike') hasSpikes = true;
   }
 
-  let mx = 0, my = 0, aim = null, fire = false, shields = false, boost = false;
+  let mx = 0, my = 0, aim = null, fire = false, shields = false, boost = false, arms = null;
   if (t) {
     const core = cellWorld(t, t.core);
     const dx = core.x - ship.x, dy = core.y - ship.y;
@@ -176,6 +184,10 @@ export function thinkBot(world, ship, dt) {
     const fleeing = ship.core.hp < ship.core.maxHp * 0.35;
     shields = d < 230;
     boost = fleeing;
+    for (const c of ship.cells) {
+      const use = (c.bit.kind === 'pulse' && d < (c.bit.radius || 70)) || (c.bit.kind === 'cloak' && fleeing);
+      if (use) (arms ??= {})[c.id] = true;
+    }
     if (fleeing) {
       mx = -dx / d; my = -dy / d;
     } else if (gunRange) {
@@ -207,5 +219,5 @@ export function thinkBot(world, ship, dt) {
   // Gentler bots are a touch slower.
   const pace = 0.65 + brain.skill * 0.35;
   input.mx = mx * pace; input.my = my * pace; input.aim = aim; input.fire = fire;
-  input.shields = shields; input.boost = boost;
+  input.shields = shields; input.boost = boost; input.arms = arms;
 }

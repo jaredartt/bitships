@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bitMap, mergeData } from '../js/data.js';
 import { coinReward, canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
-import { actionsFor } from '../js/input.js';
+import { actionsFor, fitButtons, createInput } from '../js/input.js';
 import { starterCells, fitToInventory, loadSave, rookieCells } from '../js/save.js';
 import { createWorld, makeShip, step, damageCell, pixelAt, cellWorld, finalDamage } from '../js/world.js';
 import { generateShip, spawnBot, thinkBot } from '../js/bots.js';
@@ -13,7 +13,7 @@ const bits = bitMap(data);
 const C = CENTER;
 const seeded = (s = 1) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
 const world = () => createWorld({ bits, settings: data.settings, rng: seeded(7) });
-const run = (w, seconds) => { for (let t = 0; t < seconds; t += 1 / 60) step(w, 1 / 60); };
+const runFor = (w, seconds) => { for (let t = 0; t < seconds; t += 1 / 60) step(w, 1 / 60); };
 
 test('every bit has 64 pixels', () => {
   for (const b of Object.values(bits)) assert.equal(b.sprite.length, 64, b.id);
@@ -58,11 +58,11 @@ test('propellers push the ship and it turns towards the aim', () => {
   const w = world();
   const s = makeShip(w, starterCells(), { x: 900, y: 900 });
   s.input = { mx: 0, my: -1, aim: null, fire: false };
-  run(w, 2);
+  runFor(w, 2);
   assert.ok(s.y < 820, `moved up to ${s.y}`);
   assert.ok(Math.abs(s.angle) < 0.1);
   s.input = { mx: 0, my: 0, aim: Math.PI / 2, fire: false };
-  run(w, 2);
+  runFor(w, 2);
   assert.ok(Math.abs(s.angle - Math.PI / 2) < 0.2, `angle ${s.angle}`);
 });
 
@@ -301,7 +301,7 @@ test('each weapon type fires from its own button', () => {
   s.input.arms = { cannon: true };
   step(w, 1 / 60);
   assert.deepEqual(w.shots.map((sh) => sh.damage), [22]);
-  assert.deepEqual(actionsFor(s).map((a) => a.key), ['fire:laser', 'fire:cannon']);
+  assert.deepEqual(actionsFor(s).map((a) => a.key), ['use:laser', 'use:cannon']);
 });
 
 test('shields only work while raised, and run down', () => {
@@ -330,4 +330,185 @@ test('boost pushes harder and uses fuel', () => {
   assert.ok(fast > slow * 1.4, `${fast} vs ${slow}`);
   assert.equal(full, 1);
   assert.ok(used < 0.7);
+});
+
+const pair = (w, mine, theirs = [coreCell()]) => {
+  const a = makeShip(w, [coreCell(), ...mine], { x: 500, y: 600, name: 'A' });
+  const b = makeShip(w, theirs, { x: 500, y: 520, name: 'B' });
+  a.invuln = b.invuln = 0;
+  return [a, b];
+};
+const up = (id, x = 0, y = -1, rot = 0) => ({ x: C + x, y: C + y, id, rot });
+const pixels = (s) => s.cells.reduce((n, c) => n + c.left, 0);
+
+test('every weapon can hurt a ship', () => {
+  for (const id of ['rocket', 'missile', 'scatter', 'gatling', 'railgun', 'flamer', 'tesla', 'turret']) {
+    const w = world();
+    const [a, b] = pair(w, [up(id)]);
+    if (id === 'flamer') b.y = 565;
+    const before = pixels(b);
+    a.input.fire = true;
+    runFor(w, 2.5);
+    assert.ok(b.dead || pixels(b) < before, `${id} did nothing`);
+  }
+});
+
+test('a rocket blast damages several bits and throws pixels outwards', () => {
+  const w = world();
+  const [a, b] = pair(w, [up('rocket')], [coreCell(), up('connector', -1, 0), up('connector', 1, 0)]);
+  a.input.fire = true;
+  const carved = [];
+  for (let i = 0; i < 90; i++) {
+    step(w, 1 / 60);
+    for (const e of w.events) if (e.type === 'carve') carved.push(e);
+    a.input.fire = false;
+    w.events.length = 0;
+  }
+  assert.ok(new Set(carved.map((e) => `${e.x},${e.y}`)).size >= 2, 'more than one bit');
+  assert.ok(carved.some((e) => Math.hypot(e.vx, e.vy) > 100), 'flung out');
+  assert.ok(b.dead || pixels(b) < 192);
+});
+
+test('a mine waits behind the ship until someone comes', () => {
+  const w = world();
+  const [a, b] = pair(w, [up('minelayer', 0, 1, 2)]);
+  b.y = 200;
+  a.input.fire = true;
+  step(w, 1 / 60);
+  a.input.fire = false;
+  runFor(w, 2);
+  const [mine] = w.shots;
+  assert.ok(mine.kind === 'mine' && mine.y > a.y);
+  b.x = mine.x; b.y = mine.y;
+  runFor(w, 0.2);
+  assert.equal(w.shots.length, 0);
+  assert.ok(pixels(b) < 64);
+});
+
+test('repulsor pushes, EMP silences, cloak hides, point defense shoots down', () => {
+  let w = world();
+  let [a, b] = pair(w, [up('repulsor')]);
+  b.y = 540;
+  a.input.arms = { repulsor: true };
+  step(w, 1 / 60);
+  assert.ok(b.vy < -100, 'pushed away');
+
+  w = world();
+  [a, b] = pair(w, [up('emp')], [coreCell(), up('laser')]);
+  a.input.arms = { emp: true };
+  step(w, 1 / 60);
+  b.input.fire = true;
+  runFor(w, 1);
+  assert.equal(w.shots.length, 0, 'stunned ships cannot fire');
+
+  w = world();
+  [a] = pair(w, [up('cloak'), up('laser', 1, 0)]);
+  a.input.arms = { cloak: true };
+  step(w, 1 / 60);
+  assert.ok(a.cloak > 3);
+  a.input.fire = true;
+  step(w, 1 / 60);
+  assert.equal(a.cloak, 0, 'firing reveals');
+
+  w = world();
+  [a, b] = pair(w, [up('defense')], [coreCell(), up('laser', 0, 1, 2)]);
+  const whole = pixels(a);
+  b.input.fire = true;
+  runFor(w, 0.4);
+  assert.equal(pixels(a), whole, 'the bolt never arrived');
+});
+
+test('a repair bay grows pixels back', () => {
+  const w = world();
+  const [a] = pair(w, [up('repair', 1, 0), up('connector', 0, -1)]);
+  const box = a.cells[2];
+  damageCell(w, a, box, 10, null);
+  const hurt = box.left;
+  runFor(w, 3);
+  assert.ok(box.left > hurt, `${hurt} -> ${box.left}`);
+});
+
+test('buttons never overlap, even with every gadget aboard', () => {
+  for (const [width, height] of [[320, 568], [390, 664], [844, 390], [568, 320]]) {
+    const cx = width - 62, cy = height - 110;
+    const stick = { x: 86, y: height - 110, r: 70 };
+    const { small, spots } = fitButtons(14, { cx, cy, main: 76, small: 62, width, height, top: 60, blocked: [stick, { x: width / 2, y: height / 2, r: 58, soft: true }] });
+    assert.equal(spots.length, 14, `${width}x${height}: ${spots.length}`);
+    assert.ok(small >= 46, `${width}x${height}: ${small}`);
+    if (width !== 568) for (const p of spots) assert.ok(Math.hypot(p.x - width / 2, p.y - height / 2) >= 58 + small / 2, 'the ship stays visible');
+    assert.equal(fitButtons(5, { cx, cy, main: 76, small: 62, width, height, top: 60, blocked: [stick] }).small, 62, 'full size whenever they fit');
+    const all = [{ x: cx, y: cy, r: 38 }, stick, ...spots.map((p) => ({ ...p, r: small / 2 }))];
+    for (let i = 0; i < all.length; i++) {
+      for (let j = i + 1; j < all.length; j++) assert.ok(Math.hypot(all[i].x - all[j].x, all[i].y - all[j].y) >= all[i].r + all[j].r, `${i}/${j}`);
+    }
+  }
+});
+
+test('a newer thumb takes over a stick that was left stuck', () => {
+  const listeners = {};
+  const on = (type, fn) => { (listeners[type] ??= []).push(fn); };
+  globalThis.matchMedia = () => ({ matches: true });
+  globalThis.addEventListener = on;
+  globalThis.document = { addEventListener: on };
+  const knob = { style: {} };
+  const node = () => ({ addEventListener: on, setPointerCapture() {}, children: [], clientWidth: 400, firstElementChild: knob, hidden: false,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) });
+  const surface = { ...node(), addEventListener: (t, fn) => on(`surface:${t}`, fn) };
+  const pad = { ...node(), hidden: true, addEventListener: (t, fn) => on(`pad:${t}`, fn) };
+  const input = createInput(surface, node(), pad);
+  input.enable(true);
+  const fire = (type, e) => { for (const fn of listeners[type] || []) fn({ preventDefault() {}, pointerType: 'touch', ...e }); };
+  fire('surface:pointerdown', { pointerId: 1, clientX: 100, clientY: 50 });       // pushed right, never lifted
+  assert.ok(input.read(null).mx > 0.9);
+  fire('surface:pointerdown', { pointerId: 2, clientX: 0, clientY: 50 });
+  assert.ok(input.read(null).mx < -0.9, 'the new thumb steers');
+  fire('touchend', { touches: [] });                                             // lost pointerup
+  assert.equal(input.read(null).mx, 0);
+});
+
+test('ten calm seconds, then the ship grows back bit by bit, connectors first', () => {
+  const w = world();
+  const design = [coreCell(), up('connector', 0, -1), up('connector', 0, -2), up('laser', 1, 0), up('laser', 0, -3)];
+  const ship = makeShip(w, design, { x: 500, y: 500 });
+  ship.invuln = 0;
+  const pixelsAtStart = pixels(ship);
+  const inner = ship.cells.find((c) => c.x === C && c.y === C - 1);
+  damageCell(w, ship, inner, 500, null);          // everything beyond it falls off
+  damageCell(w, ship, ship.core, 20, null);
+  runFor(w, 0.1);
+  assert.equal(ship.cells.length, 2, 'core and the side laser are left');
+  runFor(w, 9.5);
+  assert.ok(pixels(ship) < pixelsAtStart / 2, 'nothing before ten seconds');
+  const order = [];
+  const seen = new Set(ship.cells.map((c) => `${c.x - C},${c.y - C}`));
+  let partial = false;
+  for (let i = 0; i < 60 * 6; i++) {
+    step(w, 1 / 60);
+    for (const c of ship.cells) {
+      const key = `${c.x - C},${c.y - C}`;
+      if (!seen.has(key)) { seen.add(key); order.push(key); }
+      if (c.left > 0 && c.left < c.art.total) partial = true;
+    }
+  }
+  assert.deepEqual(order, ['0,-1', '0,-2', '0,-3']);
+  assert.ok(partial, 'pixels appear little by little');
+  assert.equal(pixels(ship), pixelsAtStart);
+  assert.ok(ship.cells.every((c) => c.hp === c.maxHp && !c.off));
+});
+
+test('one bit takes a second, and damage starts the wait again', () => {
+  const w = world();
+  const ship = makeShip(w, [coreCell(), up('connector', 0, -1)], { x: 500, y: 500 });
+  ship.invuln = 0;
+  const box = ship.cells[1];
+  damageCell(w, ship, box, 20, null);
+  const hurt = box.left;
+  runFor(w, 10.5);
+  assert.ok(box.left > hurt && box.left < box.art.total, `half way: ${box.left}`);
+  damageCell(w, ship, box, 3, null);
+  const again = box.left;
+  runFor(w, 5);
+  assert.equal(box.left, again);
+  runFor(w, 6.1);
+  assert.equal(box.left, box.art.total);
 });

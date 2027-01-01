@@ -1,9 +1,13 @@
 // Draws the arena: background, ships, shots, effects.
 import { TILE, GRID } from './ship.js';
 import { makeCanvas } from './sprites.js';
-import { FLASH, cellWorld } from './world.js';
+import { FLASH, cellWorld, pixelAt } from './world.js';
 
 const SHIP_PX = GRID * TILE + 2;   // +2 leaves room for the outline
+/** Seconds a torn pixel flies before it has faded away, and how long the fade takes. */
+const CRUMB_LIFE = 2;
+const FADE = 0.7;
+const smooth = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 
 export function createRenderer(canvas, sprites, settings) {
   const g = canvas.getContext('2d');
@@ -12,6 +16,8 @@ export function createRenderer(canvas, sprites, settings) {
   const cache = new WeakMap();
   const chunkCache = new WeakMap();
   const crumbs = [];           // single pixels knocked off
+  const rings = [];            // shockwaves and pulses
+  const zaps = [];             // lightning
   const rgb = new Map();
   const toRgb = (hex) => {
     let v = rgb.get(hex);
@@ -85,6 +91,7 @@ export function createRenderer(canvas, sprites, settings) {
           const burnt = [color[0] * 0.5, color[1] * 0.4, color[2] * 0.4];
           color = burnt.map((v, n) => v + ([255, 176, 66][n] - v) * heat);
         }
+        if (c.fresh?.includes(k)) color = color.map((v, n) => v * 0.3 + [150, 255, 196][n] * 0.7);   // growing back
         put(i, color);
         alive.push(i);
       }
@@ -110,16 +117,139 @@ export function createRenderer(canvas, sprites, settings) {
     return c;
   }
 
+  /** Torn pixels: they fly, bounce off hulls and walls, and fade after about two seconds. */
+  function drawCrumbs(world, ships, dt) {
+    const drag = Math.exp(-1.1 * dt);
+    let kept = 0;
+    for (const p of crumbs) {
+      p.age += dt;
+      if (p.age >= p.life) continue;
+      crumbs[kept++] = p;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= drag; p.vy *= drag;
+      if (p.x < 0 || p.x > world.size) p.vx = -p.vx;
+      if (p.y < 0 || p.y > world.size) p.vy = -p.vy;
+      if (p.age > 0.1 && dt > 0) {
+        for (const s of ships) {
+          const dx = p.x - s.x, dy = p.y - s.y;
+          if (dx * dx + dy * dy > s.radius * s.radius || !pixelAt(s, p.x, p.y)) continue;
+          const len = Math.hypot(dx, dy) || 1, nx = dx / len, ny = dy / len;
+          let rx = p.vx - s.vx, ry = p.vy - s.vy;
+          const towards = rx * nx + ry * ny;
+          if (towards < 0) { rx -= 1.7 * towards * nx; ry -= 1.7 * towards * ny; }
+          p.vx = s.vx + rx * 0.65 + nx * 8; p.vy = s.vy + ry * 0.65 + ny * 8;
+          p.x += nx * 1.2; p.y += ny * 1.2;
+          break;
+        }
+      }
+      g.globalAlpha = smooth((p.life - p.age) / FADE);
+      g.fillStyle = p.color;
+      g.fillRect(p.x - 0.5, p.y - 0.5, 1, 1);
+    }
+    crumbs.length = kept;
+    g.globalAlpha = 1;
+  }
+
+  function drawEffects(dt) {
+    g.globalCompositeOperation = glow;
+    for (const list of [rings, zaps]) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const e = list[i];
+        e.age += dt;
+        if (e.age >= e.life) { list.splice(i, 1); continue; }
+        const k = e.age / e.life;
+        g.strokeStyle = e.color; g.fillStyle = e.color;
+        if (list === rings) {
+          const r = e.r * (1 - (1 - k) ** 3);
+          g.beginPath(); g.arc(e.x, e.y, r, 0, Math.PI * 2);
+          if (e.fill) { g.globalAlpha = 0.35 * (1 - k); g.fill(); }
+          g.globalAlpha = 1 - k; g.lineWidth = 1 + 2 * (1 - k); g.stroke();
+        } else {
+          g.globalAlpha = 1 - k * 0.6; g.lineWidth = e.thin ? 0.8 : 1.4;
+          g.beginPath(); g.moveTo(e.x, e.y);
+          for (let n = 1; n < 6; n++) {
+            const t = n / 6, jitter = e.thin ? 2 : 6;
+            g.lineTo(e.x + (e.x2 - e.x) * t + (Math.random() - 0.5) * jitter, e.y + (e.y2 - e.y) * t + (Math.random() - 0.5) * jitter);
+          }
+          g.lineTo(e.x2, e.y2); g.stroke();
+        }
+      }
+    }
+    g.globalAlpha = 1;
+    g.globalCompositeOperation = 'source-over';
+  }
+
+  function drawShot(world, shot, dt) {
+    if (shot.kind === 'flame') {
+      const size = 1.5 + shot.age * 12;
+      g.globalAlpha = Math.max(0.15, 0.8 - shot.age * 1.6);
+      g.fillStyle = shot.age < 0.08 ? '#ffe9a3' : shot.color;
+      g.fillRect(shot.x - size / 2, shot.y - size / 2, size, size);
+      g.globalAlpha = 1;
+      return;
+    }
+    if (shot.kind === 'mine') {
+      g.fillStyle = '#14182b'; g.beginPath(); g.arc(shot.x, shot.y, 3.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = shot.color; g.lineWidth = 1; g.stroke();
+      if ((world.time * 3) % 1 < 0.5) { g.fillStyle = shot.color; g.fillRect(shot.x - 1, shot.y - 1, 2, 2); }
+      return;
+    }
+    const heavy = shot.kind === 'rocket' || shot.kind === 'missile';
+    const rail = shot.kind === 'rail';
+    const len = rail ? 26 : shot.big ? 9 : 6, wid = rail ? 1.4 : shot.big ? 3.2 : 1.8;
+    g.save();
+    g.translate(shot.x, shot.y);
+    g.rotate(Math.atan2(shot.vy, shot.vx));
+    if (heavy) {
+      g.fillStyle = '#eef4ff'; g.fillRect(-4, -1.5, 7, 3);
+      g.fillStyle = shot.color; g.fillRect(3, -1, 2, 2); g.fillRect(-5, -3, 2, 6);
+    } else {
+      g.fillStyle = shot.color;
+      g.globalAlpha = 0.35; g.fillRect(-len, -wid, len + 2, wid * 2);
+      g.globalAlpha = 1; g.fillRect(-len * 0.7, -wid / 2, len, wid);
+      g.fillStyle = '#fff'; g.fillRect(-1, -wid / 4, 3, wid / 2);
+    }
+    g.restore();
+    // Smoke trail.
+    if (heavy && Math.random() < dt * 50) {
+      const t = 0.25 + Math.random() * 0.3;
+      particles.push({ x: shot.x - shot.vx * 0.02, y: shot.y - shot.vy * 0.02, vx: (Math.random() - 0.5) * 14, vy: (Math.random() - 0.5) * 14, life: t, max: t, color: Math.random() < 0.5 ? '#ff8a2a' : '#7b818e', size: 2 });
+    }
+  }
+
   function drawShip(world, ship) {
     const img = shipImage(ship);
     g.save();
+    const hidden = ship.cloak > 0;
     g.translate(ship.x, ship.y);
     g.rotate(ship.angle);
     if (ship.invuln > 0) g.globalAlpha = 0.7 + 0.25 * Math.sin(world.time * 16);
+    if (hidden) g.globalAlpha = ship.isPlayer ? 0.35 : 0.07;
     const o = (GRID / 2) * TILE;
     const offX = -o - 1 - (ship.cx), offY = -o - 1 - (ship.cy);
     g.drawImage(img, offX, offY);
     g.restore();
+    if (hidden) return;
+    for (const c of ship.cells) {
+      if (c.hp <= 0) continue;
+      if (c.bit.kind === 'turret') {
+        const p = cellWorld(ship, c);
+        g.strokeStyle = c.bit.fx; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(p.x, p.y);
+        g.lineTo(p.x + Math.sin(c.aim) * 6, p.y - Math.cos(c.aim) * 6); g.stroke();
+      } else if (c.bit.kind === 'spike' && c.bit.hitEvery) {
+        const p = cellWorld(ship, c);
+        g.fillStyle = c.bit.fx;
+        for (let i = 0; i < 6; i++) {
+          const a = world.time * 14 + (i * Math.PI) / 3;
+          g.fillRect(p.x + Math.cos(a) * 4.5 - 0.5, p.y + Math.sin(a) * 4.5 - 0.5, 1, 1);
+        }
+      }
+    }
+    if (ship.stun > 0) {
+      g.fillStyle = '#9fe8ff';
+      for (let i = 0; i < 5; i++) g.fillRect(ship.x + (Math.random() - 0.5) * ship.radius * 2, ship.y + (Math.random() - 0.5) * ship.radius * 2, 1.5, 1.5);
+    }
   }
 
   function drawShields(world, ship) {
@@ -155,7 +285,7 @@ export function createRenderer(canvas, sprites, settings) {
     for (const ship of world.ships) {
       if (Math.abs(ship.x - cam.x) > 400 || Math.abs(ship.y - cam.y) > 500) continue;
       for (const c of ship.cells) {
-        if (c.bit.kind !== 'propeller' || c.throttle < 0.15 || Math.random() > c.throttle * dt * 45) continue;
+        if (c.bit.kind !== 'propeller' || ship.cloak > 0 || c.throttle < 0.15 || Math.random() > c.throttle * dt * 45) continue;
         const p = cellWorld(ship, c);
         const a = ship.angle + (c.rot * Math.PI) / 2;
         const dx = Math.sin(a), dy = -Math.cos(a);
@@ -178,14 +308,26 @@ export function createRenderer(canvas, sprites, settings) {
       if (!near) return;
       // Knocked-off pixels spray back towards where the blow came from.
       for (const p of event.pixels) {
-        if (!p.color || crumbs.length > 700) continue;
-        const kick = 0.06 + Math.random() * 0.16;
+        if (!p.color || crumbs.length > 1600) continue;
+        const kick = 0.4 + Math.random() * 0.9;
         crumbs.push({
-          x: p.x, y: p.y, color: p.color, life: 0.6 + Math.random() * 0.9,
-          vx: event.ship.vx * 0.5 - event.vx * kick + (Math.random() - 0.5) * 55,
-          vy: event.ship.vy * 0.5 - event.vy * kick + (Math.random() - 0.5) * 55,
+          x: p.x, y: p.y, color: p.color, age: 0, life: CRUMB_LIFE * (0.85 + Math.random() * 0.3),
+          vx: event.ship.vx * 0.6 + event.vx * kick + (Math.random() - 0.5) * 60,
+          vy: event.ship.vy * 0.6 + event.vy * kick + (Math.random() - 0.5) * 60,
         });
       }
+    } else if (event.type === 'boom') {
+      if (!near) return;
+      rings.push({ x: event.x, y: event.y, r: event.radius, age: 0, life: 0.35, color: event.color, fill: true });
+      spawn(event.x, event.y, 22, event.color, 110, 0.5, 2.2);
+      spawn(event.x, event.y, 10, '#ffffff', 60, 0.3);
+      addTrauma(Math.max(0, 0.4 - Math.hypot(event.x - cam.x, event.y - cam.y) / 500));
+    } else if (event.type === 'pulse') {
+      if (near) rings.push({ x: event.x, y: event.y, r: event.radius, age: 0, life: 0.45, color: event.color, fill: event.emp });
+    } else if (event.type === 'zap') {
+      if (near) zaps.push({ ...event, age: 0, life: event.thin ? 0.08 : 0.16 });
+    } else if (event.type === 'repair') {
+      if (near) spawn(event.x, event.y, 2, event.color, 18, 0.5, 1.2);
     } else if (event.type === 'shield') {
       if (near) spawn(event.x, event.y, 4, event.color, 70, 0.3);
       if (event.ship === player) addTrauma(traumaFor(event));
@@ -272,7 +414,7 @@ export function createRenderer(canvas, sprites, settings) {
     for (const d of world.debris) {
       const img = chunkImage(d);
       g.save();
-      g.globalAlpha = Math.min(1, d.life);
+      g.globalAlpha = smooth(d.life / FADE);
       g.translate(d.x, d.y);
       g.rotate(d.angle);
       g.drawImage(img, -img.width / 2, -img.height / 2);
@@ -301,30 +443,12 @@ export function createRenderer(canvas, sprites, settings) {
 
     for (const ship of visible) drawShip(world, ship);
 
-    for (let i = crumbs.length - 1; i >= 0; i--) {
-      const p = crumbs[i];
-      p.life -= dt;
-      if (p.life <= 0) { crumbs.splice(i, 1); continue; }
-      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97;
-      g.globalAlpha = Math.min(1, p.life * 2);
-      g.fillStyle = p.color;
-      g.fillRect(p.x - 0.5, p.y - 0.5, 1, 1);
-    }
-    g.globalAlpha = 1;
+    drawCrumbs(world, visible, dt);
     for (const ship of visible) drawShields(world, ship);
+    drawEffects(dt);
 
     g.globalCompositeOperation = glow;
-    for (const shot of world.shots) {
-      const len = shot.big ? 9 : 6, wid = shot.big ? 3.2 : 1.8;
-      g.save();
-      g.translate(shot.x, shot.y);
-      g.rotate(Math.atan2(shot.vy, shot.vx));
-      g.fillStyle = shot.color;
-      g.globalAlpha = 0.35; g.fillRect(-len, -wid, len + 2, wid * 2);
-      g.globalAlpha = 1; g.fillRect(-len * 0.7, -wid / 2, len, wid);
-      g.fillStyle = '#fff'; g.fillRect(-1, -wid / 4, 3, wid / 2);
-      g.restore();
-    }
+    for (const shot of world.shots) drawShot(world, shot, dt);
     g.globalCompositeOperation = 'source-over';
 
     // Labels are drawn in screen space so the text stays crisp.
@@ -332,6 +456,7 @@ export function createRenderer(canvas, sprites, settings) {
     const toScreen = (x, y) => [(x - cam.x) * cam.zoom + W / 2, (y - cam.y) * cam.zoom + H / 2];
     for (const ship of visible) {
       const [x, y] = toScreen(ship.x, ship.y);
+      if (ship.cloak > 0 && ship !== player) continue;
       const hp = Math.max(0, ship.core.hp / ship.core.maxHp);
       if (hp < 1 || ship === player) {
         const bw = 30, by = y + ship.radius * cam.zoom + 6;
@@ -356,7 +481,7 @@ export function createRenderer(canvas, sprites, settings) {
   }
 
   function reset(x, y) {
-    particles.length = 0; texts.length = 0; crumbs.length = 0;
+    particles.length = 0; texts.length = 0; crumbs.length = 0; rings.length = 0; zaps.length = 0;
     cam.x = x; cam.y = y; cam.trauma = 0;
   }
 

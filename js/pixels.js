@@ -126,7 +126,7 @@ function edgePairs(dir) {
     [k * N, k * N + N - 1],        // left
   ][dir]);
 }
-const EDGES = [0, 1, 2, 3].map(edgePairs);
+export const EDGES = [0, 1, 2, 3].map(edgePairs);
 
 /**
  * Finds pixels no longer physically attached to the core. Damage can split a

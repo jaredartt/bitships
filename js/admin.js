@@ -9,17 +9,25 @@ import { bitArt, pixelsToDisable } from './pixels.js';
 import { TILE } from './ship.js';
 
 const N = TILE;
-const KINDS = ['connector', 'laser', 'spike', 'shield', 'propeller'];
+const KINDS = ['connector', 'laser', 'spike', 'turret', 'shield', 'defense', 'pulse', 'cloak', 'repair', 'gyro', 'propeller'];
 const FIELDS = {
   common: [['cost', 'Cost (coins)', 1], ['hp', 'Resistance (HP)', 1], ['mass', 'Mass (weight)', 0.1]],
   core: [['thrust', 'Thrust', 10]],
   connector: [],
-  laser: [['damage', 'Damage per shot', 1], ['cooldown', 'Reload (seconds)', 0.05], ['range', 'Range', 10], ['speed', 'Bolt speed', 10]],
-  spike: [['damage', 'Damage per hit', 1]],
+  laser: [['damage', 'Damage per shot', 1], ['cooldown', 'Reload (seconds)', 0.05], ['range', 'Range', 10], ['speed', 'Bolt speed', 10],
+    ['pellets', 'Bolts per shot', 1], ['spread', 'Spread', 0.05], ['blast', 'Blast radius', 1], ['homing', 'Homing (turn speed)', 0.5], ['accel', 'Acceleration', 10]],
+  turret: [['damage', 'Damage per shot', 1], ['cooldown', 'Reload (seconds)', 0.05], ['range', 'Range', 10], ['speed', 'Bolt speed', 10]],
+  defense: [['range', 'Range', 5], ['cooldown', 'Reload (seconds)', 0.05]],
+  pulse: [['radius', 'Ring radius', 5], ['cooldown', 'Reload (seconds)', 0.5], ['push', 'Push force (repulsor)', 10], ['stun', 'Stun seconds (EMP)', 0.5]],
+  cloak: [['duration', 'Lasts (seconds)', 0.5], ['cooldown', 'Reload (seconds)', 0.5]],
+  repair: [['rate', 'Pixels per second', 0.5]],
+  gyro: [],
+  spike: [['damage', 'Damage per hit', 1], ['hitEvery', 'Seconds between hits (0 = normal)', 0.05]],
   shield: [['shield', 'Shield strength', 5], ['regen', 'Regen per second', 1], ['radius', 'Bubble radius', 1]],
   propeller: [['thrust', 'Thrust', 10]],
 };
-const DEFAULTS = { damage: 5, cooldown: 0.5, range: 160, speed: 240, shield: 30, regen: 5, radius: 16, thrust: 300 };
+const DEFAULTS = { damage: 5, cooldown: 0.5, range: 160, speed: 240, pellets: 1, spread: 0, blast: 0, homing: 0, accel: 0, hitEvery: 0,
+  shield: 30, regen: 5, radius: 16, thrust: 300, push: 200, stun: 2, duration: 4, rate: 3 };
 
 let data;
 let selected = 'core';
@@ -288,6 +296,8 @@ function worldView() {
     numberRow('Smallest bot (bits)', s.botMinBits, 1, (n) => prop('botMinBits')(Math.max(2, Math.round(n)))),
     numberRow('Biggest bot (bits)', s.botMaxBits, 1, (n) => prop('botMaxBits')(Math.min(90, Math.round(n)))),
     numberRow('Bot skill (0 to 1)', s.botSkill, 0.1, (n) => prop('botSkill')(Math.min(1, n))),
+    numberRow('Regrowth: seconds without damage', s.regenDelay ?? 10, 1, (n) => prop('regenDelay')(Math.max(0, n))),
+    numberRow('Regrowth: seconds per bit', s.regenTime ?? 1, 0.1, (n) => prop('regenTime')(Math.max(0.1, n))),
     numberRow('Camera shake (0 = off)', s.shake ?? 1, 0.1, (n) => prop('shake')(Math.min(2, n))),
     el('h3', {}, 'COINS'),
     numberRow('Coins per core', s.coinsPerCore, 1, prop('coinsPerCore')),

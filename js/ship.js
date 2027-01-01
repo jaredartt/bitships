@@ -25,9 +25,9 @@ export function canPlace(cells, bits, x, y) {
 /** Face away from the box the bit hangs on. Weapons prefer up, engines prefer down. */
 export function autoRot(cells, bits, x, y, id) {
   const kind = bits[id]?.kind;
-  if (isStructural(bits[id]) || kind === 'shield') return 0;
+  if (isStructural(bits[id]) || ['shield', 'repair', 'gyro', 'pulse', 'cloak', 'defense', 'turret'].includes(kind)) return 0;
   const around = neighbors(cells, x, y);
-  const order = kind === 'propeller' ? [2, 1, 3, 0] : [0, 1, 3, 2];
+  const order = kind === 'propeller' || bits[id]?.mode === 'mine' ? [2, 1, 3, 0] : [0, 1, 3, 2];
   for (const rot of order) {
     const behind = around[(rot + 2) % 4];
     if (behind && isStructural(bits[behind.id])) return rot;
@@ -95,7 +95,7 @@ export function shipStats(cells, bits, settings) {
     s.mass += b.mass || 0;
     s.hp += b.hp || 0;
     if (b.kind === 'propeller') s.thrust += b.thrust || 0;
-    if (b.kind === 'laser') s.dps += (b.damage || 0) / Math.max(0.05, b.cooldown || 1);
+    if (b.kind === 'laser' || b.kind === 'turret') s.dps += ((b.damage || 0) * (b.pellets || 1)) / Math.max(0.05, b.cooldown || 1);
     if (b.kind === 'spike') s.spike += b.damage || 0;
     if (b.kind === 'shield') s.shield += b.shield || 0;
   }

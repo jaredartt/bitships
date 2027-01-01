@@ -236,7 +236,12 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
 
   const facts = (b) => {
     const out = [['HP', b.hp], ['Mass', b.mass]];
-    if (b.kind === 'laser') out.push(['Damage', b.damage], ['Reload', `${b.cooldown}s`], ['Range', b.range]);
+    if (b.kind === 'laser' || b.kind === 'turret') out.push(['Damage', b.pellets > 1 ? `${b.damage}x${b.pellets}` : b.damage], ['Reload', `${b.cooldown}s`], ['Range', b.range]);
+    if (b.blast) out.push(['Blast', b.blast]);
+    if (b.kind === 'pulse') out.push(['Radius', b.radius], ['Reload', `${b.cooldown}s`]);
+    if (b.kind === 'cloak') out.push(['Lasts', `${b.duration}s`], ['Reload', `${b.cooldown}s`]);
+    if (b.kind === 'defense') out.push(['Range', b.range]);
+    if (b.kind === 'repair') out.push(['Pixels', `${b.rate}/s`]);
     if (b.kind === 'spike') out.push(['Damage', b.damage]);
     if (b.kind === 'shield') out.push(['Shield', b.shield], ['Regen', `${b.regen}/s`], ['Radius', b.radius]);
     if (b.kind === 'propeller' || b.kind === 'core') out.push(['Thrust', b.thrust]);
@@ -276,7 +281,7 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
     const s = shipStats(flying, bits, data.settings);
     const speed = Math.round((s.thrust + (bits.core?.thrust || 0)) / (s.mass * 1.5));
     const engines = flying.some((c) => bits[c.id].kind === 'propeller');
-    const weapons = flying.some((c) => ['laser', 'spike'].includes(bits[c.id].kind));
+    const weapons = flying.some((c) => ['laser', 'spike', 'turret'].includes(bits[c.id].kind));
     stats.replaceChildren(
       ...[['BITS', s.count], ['HP', Math.round(s.hp)], ['SPEED', speed], ['DPS', Math.round(s.dps)], ['SHIELD', s.shield], ['BOUNTY', s.bounty]]
         .map(([k, v]) => el('div', {}, el('small', {}, k), el('b', {}, String(v)))));
