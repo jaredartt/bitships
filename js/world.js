@@ -218,7 +218,8 @@ function pixelsWorld(ship, cell, indices) {
 
 /**
  * Hurts one bit. `hit` says where and which way (world coordinates); without it
- * the damage comes from the top. Returns the energy left over if the bit gave way.
+ * the damage comes from the top. A bolt passes its `radius`; what the bit did
+ * not stop comes back, in the same units as `amount`.
  */
 export function damageCell(world, ship, cell, amount, attacker, hit) {
   if (ship.dead || cell.left <= 0 || amount <= 0) return 0;
@@ -236,7 +237,9 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
     vx = hit.dx; vy = hit.dy;
   }
   const { damage, crit } = finalDamage(amount, world.rng);
-  const { removed, spare } = carve(cell, damage, u, v, du, dv, world.rng);
+  // The core soaks up everything: it cannot be drilled once and then ignored.
+  const radius = cell.bit.kind === 'core' ? 0 : hit?.radius || 0;
+  const { removed, spare } = carve(cell, damage, u, v, du, dv, world.rng, radius);
   cell.flash = 0.18;
   ship.version++;
   ship.dirty = true;
@@ -247,7 +250,8 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
   if (removed.length) {
     world.events.push({ type: 'carve', x: p.x, y: p.y, ship, pixels: pixelsWorld(ship, cell, removed), vx, vy });
   }
-  return spare;
+  // Undo this hit's roll, so the next bit does not roll on top of it.
+  return spare * (amount / damage);
 }
 
 function fireLasers(world, ship) {
@@ -286,13 +290,16 @@ function shotHits(world, shot) {
       const p = cellWorld(ship, c);
       if (Math.hypot(shot.x - p.x, shot.y - p.y) <= (c.bit.radius || 16)) {
         const { damage, crit } = finalDamage(shot.damage, world.rng);
+        const spare = (damage - c.shield) * (shot.damage / damage);
         c.shield -= damage;
         c.shieldWait = SHIELD_DELAY;
         c.shieldHit = 0.2;
         if (c.shield <= 0) { c.shield = 0; c.shieldDown = true; }
         ship.lastHitBy = shot.owner;
         world.events.push({ type: 'shield', x: shot.x, y: shot.y, ship, color: c.bit.fx, damage, crit, impact: damage / c.bit.shield });
-        return true;
+        if (spare < 1) return true;
+        shot.damage = spare;       // the shield broke and did not stop it all
+        return false;
       }
     }
 
@@ -303,7 +310,8 @@ function shotHits(world, shot) {
       const x = shot.x - (shot.vy / speed) * side, y = shot.y + (shot.vx / speed) * side;
       const found = pixelAt(ship, x, y);
       if (!found) continue;
-      const spare = damageCell(world, ship, found.cell, shot.damage, shot.owner, { x, y, dx: shot.vx, dy: shot.vy });
+      const spare = damageCell(world, ship, found.cell, shot.damage, shot.owner,
+        { x: shot.x, y: shot.y, dx: shot.vx, dy: shot.vy, radius: shot.big ? 3 : 2 });
       if (spare < 1) return true;
       shot.damage = spare;       // enough punch left to keep going
       return false;

@@ -236,3 +236,44 @@ test('destroying a connector throws off everything that hung from it', () => {
   assert.deepEqual(s.cells.map((c) => c.id), ['core', 'connector']);
   assert.ok(w.debris.length >= 3, 'the rest is floating away');
 });
+
+test('a bolt drills forward and carries on with what was not stopped', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C + 1, y: C, id: 'connector', rot: 0 }, { x: C + 2, y: C, id: 'connector', rot: 0 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  const [, near, far] = s.cells;
+  const p = cellWorld(s, far);
+  // A huge bolt from the right: through the outer box and on into the inner one.
+  w.shots.push({ x: p.x + 12, y: p.y, vx: -200, vy: 0, life: 1, damage: 60, color: '#fff', big: false, owner: null });
+  for (let i = 0; i < 20; i++) step(w, 1 / 60);
+  assert.ok(far.left < far.art.total, 'outer box holed');
+  assert.ok(near.left < near.art.total, 'the bolt kept going');
+  const rows = [...far.px.keys()].filter((i) => far.art.solid[i] && !far.px[i]).map((i) => Math.floor(i / 8));
+  assert.ok(Math.min(...rows) >= 1 && Math.max(...rows) <= 6, 'a channel, not the whole side');
+});
+
+test('a weak bolt is stopped by the first thing it meets', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C + 1, y: C, id: 'connector', rot: 0 }, { x: C + 2, y: C, id: 'plate', rot: 0 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  const [, box, plate] = s.cells;
+  const p = cellWorld(s, plate);
+  w.shots.push({ x: p.x + 12, y: p.y, vx: -200, vy: 0, life: 1, damage: 7, color: '#fff', big: false, owner: null });
+  for (let i = 0; i < 20; i++) step(w, 1 / 60);
+  assert.ok(plate.left < plate.art.total);
+  assert.equal(box.left, box.art.total);
+  assert.equal(w.shots.length, 0);
+});
+
+test('what a breaking shield does not stop goes through', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C, y: C - 1, id: 'shield', rot: 0 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  const gen = s.cells[1];
+  gen.shield = 5;
+  const p = cellWorld(s, gen);
+  w.shots.push({ x: p.x, y: p.y - 22, vx: 0, vy: 200, life: 1, damage: 30, color: '#fff', big: false, owner: null });
+  for (let i = 0; i < 20; i++) step(w, 1 / 60);
+  assert.equal(gen.shieldDown, true);
+  assert.ok(gen.left < gen.art.total);
+});

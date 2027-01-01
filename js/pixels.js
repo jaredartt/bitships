@@ -79,17 +79,23 @@ export function updateHp(cell) {
 /**
  * Spends `energy` eating pixels, starting at (u, v) and going along (du, dv):
  * a crater that reaches deeper than it is wide. Tough bits have dearer pixels,
- * stronger weapons bring more energy. Returns what was removed and what is left.
+ * stronger weapons bring more energy. With a `radius` (bolts) only that narrow
+ * path is eaten, front to back, and whatever energy gets to the end of it is
+ * returned as `spare` to carry on. Without one (blows) the whole bit takes it.
  */
-export function carve(cell, energy, u, v, du, dv, rng = Math.random) {
+export function carve(cell, energy, u, v, du, dv, rng = Math.random, radius = 0) {
   const order = [];
   for (let i = 0; i < N * N; i++) {
     if (!cell.px[i]) continue;
     const x = (i % N) + 0.5 - u, y = ((i / N) | 0) + 0.5 - v;
     const along = x * du + y * dv;
     const across = x * dv - y * du;
-    const cost = Math.hypot(along * 0.6, across) + (along < -1 ? 3 : 0) + rng() * 0.7;
-    order.push([cost, i]);
+    if (radius) {
+      if (Math.abs(across) > radius || along < -3.5) continue;
+      order.push([along + Math.abs(across) * 0.4 + rng() * 0.7, i]);
+    } else {
+      order.push([Math.hypot(along * 0.6, across) + (along < -1 ? 3 : 0) + rng() * 0.7, i]);
+    }
   }
   order.sort((a, b) => a[0] - b[0]);
 
@@ -102,9 +108,9 @@ export function carve(cell, energy, u, v, du, dv, rng = Math.random) {
     cell.wear -= cell.pixelHp;
     removed.push(i);
   }
-  // Energy only carries on once there is nothing left here to stop it.
+  // Energy carries on once there is nothing left in the way to stop it.
   let spare = 0;
-  if (cell.left <= 0) { spare = cell.wear; cell.wear = 0; }
+  if (removed.length === order.length && cell.wear >= 1) { spare = cell.wear; cell.wear = 0; }
   updateHp(cell);
   return { removed, spare };
 }
