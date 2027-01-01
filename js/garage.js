@@ -2,7 +2,7 @@
 // to change your ship exactly as the fight left it.
 import { el, toast } from './ui.js';
 import { GRID, TILE, cellAt } from './ship.js';
-import { spriteURL, makeCanvas, outlined } from './sprites.js';
+import { spriteURL, makeCanvas, isLight } from './sprites.js';
 import { liveBits } from './data.js';
 import { canAttach, addBit, removeBit, mend, turnBit, settle, looseBits, damaged, buyCost, repairCost, GARAGE_SECONDS } from './levels.js';
 import { play } from './audio.js';
@@ -162,12 +162,15 @@ export function createGarage(root, { data, bits, onDone }) {
     grid.width = grid.height = size * GRID;
     const g = grid.getContext('2d');
     g.imageSmoothingEnabled = false;
-    g.fillStyle = '#ffffff';
+    // The board has the arena colour: white bits would vanish on the white page.
+    const arena = data.settings.background;
+    const ink = isLight(arena) ? '#12141a' : '#ffffff';
+    g.fillStyle = arena;
     g.fillRect(0, 0, grid.width, grid.height);
-    g.fillStyle = '#eef0f3';
+    g.fillStyle = `${ink}14`;
     for (let i = 1; i < GRID; i++) { g.fillRect(i * size, 0, 1, grid.height); g.fillRect(0, i * size, grid.width, 1); }
     if (part) {
-      g.fillStyle = '#9aa1ad';
+      g.fillStyle = `${ink}80`;
       const d = Math.max(3, Math.round(size / 7));
       for (let y = 0; y < GRID; y++) {
         for (let x = 0; x < GRID; x++) {
@@ -175,8 +178,7 @@ export function createGarage(root, { data, bits, onDone }) {
         }
       }
     }
-    const px = size / TILE;
-    g.drawImage(outlined(shipCanvas()), -px, -px, grid.width + 2 * px, grid.height + 2 * px);
+    g.drawImage(shipCanvas(), 0, 0, grid.width, grid.height);
     const box = (cell, color, width) => {
       g.strokeStyle = color;
       g.lineWidth = width;
@@ -190,7 +192,7 @@ export function createGarage(root, { data, bits, onDone }) {
     for (const cell of ship.cells) {
       if (damaged(cell)) g.fillRect((cell.x + 1) * size - dot - 1, cell.y * size + 1, dot, dot);
     }
-    if (picked) box(picked, '#12141a', Math.max(2, size / 10));
+    if (picked) box(picked, isLight(arena) ? ink : '#ffd23f', Math.max(2, size / 10));
   }
 
   function drawMenu() {

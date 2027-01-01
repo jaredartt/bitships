@@ -1,7 +1,7 @@
 // Screens and the game loop.
 import { loadData, bitMap } from './data.js';
 import { loadSave, persist, rookieCells } from './save.js';
-import { buildSprites, drawRotated, makeCanvas, outlined } from './sprites.js';
+import { buildSprites, drawRotated, makeCanvas } from './sprites.js';
 import { createWorld, makeShip, step, findSpawn, SPAWN_SHIELD } from './world.js';
 import { spawnBot, thinkBot, retireBots, isArmed, WEAPONS } from './bots.js';
 import { createRenderer } from './render.js';
@@ -71,8 +71,7 @@ function drawMenuShip() {
   const art = makeCanvas((Math.max(...xs) - Math.min(...xs) + 1) * TILE, (Math.max(...ys) - Math.min(...ys) + 1) * TILE);
   const ag = art.getContext('2d');
   for (const c of cells) drawRotated(ag, sprites[c.id], (c.x - Math.min(...xs)) * TILE, (c.y - Math.min(...ys)) * TILE, TILE, c.rot);
-  const img = outlined(art);
-  g.drawImage(img, Math.round((canvas.width - img.width) / 2), Math.round((canvas.height - img.height) / 2));
+  g.drawImage(art, Math.round((canvas.width - art.width) / 2), Math.round((canvas.height - art.height) / 2));
 }
 
 /** A new match: the same small ship, level 1. */
@@ -221,6 +220,7 @@ async function boot() {
   data = await loadData();
   bits = bitMap(data);
   sprites = buildSprites(bits);
+  document.documentElement.style.setProperty('--arena', data.settings.background);
   save = loadSave();
   audio.setMuted(save.muted);
   document.documentElement.style.setProperty('--space', data.settings.background);

@@ -31,22 +31,15 @@ export function drawRotated(g, img, x, y, size, rot) {
   g.restore();
 }
 
-/** Adds a 1px outline, so light pixels stay readable on any background. */
-export function outlined(img, color = '#1d2238') {
-  const c = makeCanvas(img.width + 2, img.height + 2);
-  const g = c.getContext('2d');
-  for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(img, x, y);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = color;
-  g.fillRect(0, 0, c.width, c.height);
-  g.globalCompositeOperation = 'source-over';
-  g.drawImage(img, 1, 1);
-  return c;
+/** White bits have no outline, so they are always shown on the arena colour. */
+export function isLight(hex) {
+  const n = parseInt(String(hex).slice(1), 16);
+  return 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255) > 150;
 }
 
 /** A data: URL icon of a sprite, scaled up with hard pixels. */
 export function spriteURL(pixels, scale = 6) {
-  const art = outlined(spriteCanvas(pixels));
+  const art = spriteCanvas(pixels);
   const c = makeCanvas(art.width * scale, art.height * scale);
   const g = c.getContext('2d');
   g.imageSmoothingEnabled = false;

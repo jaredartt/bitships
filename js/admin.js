@@ -1,6 +1,6 @@
 // Admin tools: paint bits, tune numbers, set the world, publish. Not part of the game.
 import { loadData, fetchPublished, liveBits, bitMap, clone, writeJSON, readJSON, DRAFT_KEY, SAVE_KEY } from './data.js';
-import { spriteCanvas, drawRotated, spriteURL } from './sprites.js';
+import { spriteCanvas, drawRotated, spriteURL, isLight } from './sprites.js';
 import { openColorPicker, colorField } from './colorpicker.js';
 import { loadTarget, saveTarget, publish, serialize } from './publish.js';
 import { el, toast, dialog } from './ui.js';
@@ -85,14 +85,17 @@ function pixelEditor(bit) {
   const CELL = board.width / N;
 
   function redraw() {
+    const ink = isLight(data.settings.background) ? '#000000' : '#ffffff';
+    document.documentElement.style.setProperty('--arena', data.settings.background);
     for (let y = 0; y < N; y++) {
       for (let x = 0; x < N; x++) {
         const c = bit.sprite[y * N + x];
-        g.fillStyle = c || ((x + y) % 2 ? '#ffffff' : '#eceef2');
+        g.fillStyle = c || data.settings.background;
         g.fillRect(x * CELL, y * CELL, CELL, CELL);
+        if (!c && (x + y) % 2) { g.fillStyle = `${ink}0d`; g.fillRect(x * CELL, y * CELL, CELL, CELL); }
       }
     }
-    g.fillStyle = '#00000018';
+    g.fillStyle = '#80808059';
     for (let i = 1; i < N; i++) { g.fillRect(i * CELL, 0, 1, board.height); g.fillRect(0, i * CELL, board.width, 1); }
     if (symmetry) { g.fillStyle = '#6a3fc0'; g.fillRect(board.width / 2 - 1, 0, 2, board.height); }
 

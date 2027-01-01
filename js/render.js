@@ -69,13 +69,10 @@ export function createRenderer(canvas, sprites, settings) {
     const img = out.createImageData(SHIP_PX, SHIP_PX);
     const d = img.data;
     const put = (i, [r, g2, b]) => { d[i * 4] = r; d[i * 4 + 1] = g2; d[i * 4 + 2] = b; d[i * 4 + 3] = 255; };
-    const drawn = new Uint8Array(SHIP_PX * SHIP_PX);   // pixels of the intact art
-    const alive = [];
     for (const c of ship.cells) {
       for (let k = 0; k < TILE * TILE; k++) {
         if (!c.art.solid[k]) continue;
         const i = (c.y * TILE + 1 + Math.floor(k / TILE)) * SHIP_PX + c.x * TILE + 1 + (k % TILE);
-        drawn[i] = 1;
         if (!c.px[k] || !c.art.color[k]) continue;
         let color = toRgb(c.art.color[k]);
         if (c.hp <= 0) {           // switched off: dull grey pixels
@@ -93,13 +90,7 @@ export function createRenderer(canvas, sprites, settings) {
         }
         if (c.fresh?.includes(k)) color = color.map((v, n) => v * 0.3 + [150, 255, 196][n] * 0.7);   // growing back
         put(i, color);
-        alive.push(i);
       }
-    }
-    // Outline the outer silhouette only, so holes show space through them.
-    const edge = toRgb(ship.isPlayer ? (light ? '#12141a' : '#ffffff') : '#5a1030');
-    for (const i of alive) {
-      for (const j of [i - 1, i + 1, i - SHIP_PX, i + SHIP_PX]) if (!drawn[j] && !d[j * 4 + 3]) put(j, edge);
     }
     out.putImageData(img, 0, 0);
     entry.version = ship.version;

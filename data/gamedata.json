@@ -39,7 +39,7 @@
    "fx": "#3ce0ff",
    "order": 0,
    "updatedAt": 0,
-   "sprite": ["","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#1a7fc2","#3ce0ff","#3ce0ff","#1a7fc2","#5a6788","#14182b","#14182b","#9aa8c4","#3ce0ff","#eef4ff","#eef4ff","#3ce0ff","#5a6788","#14182b","#14182b","#9aa8c4","#3ce0ff","#eef4ff","#eef4ff","#3ce0ff","#5a6788","#14182b","#14182b","#9aa8c4","#1a7fc2","#3ce0ff","#3ce0ff","#1a7fc2","#5a6788","#14182b","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#14182b","","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b",""]
+   "sprite": ["#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"]
   },
   "connector": {
    "id": "connector",
@@ -53,7 +53,7 @@
    "fx": "#9aa8c4",
    "order": 1,
    "updatedAt": 0,
-   "sprite": ["#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#5a6788","#14182b","#14182b","#9aa8c4","#5a6788","#5a6788","#5a6788","#5a6788","#2b3256","#14182b","#14182b","#9aa8c4","#5a6788","#14182b","#14182b","#5a6788","#2b3256","#14182b","#14182b","#9aa8c4","#5a6788","#14182b","#14182b","#5a6788","#2b3256","#14182b","#14182b","#9aa8c4","#5a6788","#5a6788","#5a6788","#5a6788","#2b3256","#14182b","#14182b","#5a6788","#2b3256","#2b3256","#2b3256","#2b3256","#5a6788","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"]
+   "sprite": ["#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#c3cbdd","#c3cbdd","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#c3cbdd","#c3cbdd","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"]
   },
   "plate": {
    "id": "plate",
@@ -67,7 +67,7 @@
    "fx": "#c9895a",
    "order": 2,
    "updatedAt": 0,
-   "sprite": ["#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#eef4ff","#c9895a","#c9895a","#c9895a","#c9895a","#eef4ff","#14182b","#14182b","#c9895a","#c9895a","#c9895a","#c9895a","#c9895a","#7d4a38","#14182b","#14182b","#c9895a","#7d4a38","#7d4a38","#7d4a38","#7d4a38","#7d4a38","#14182b","#14182b","#c9895a","#c9895a","#c9895a","#c9895a","#c9895a","#7d4a38","#14182b","#14182b","#c9895a","#7d4a38","#7d4a38","#7d4a38","#7d4a38","#7d4a38","#14182b","#14182b","#eef4ff","#7d4a38","#7d4a38","#7d4a38","#7d4a38","#eef4ff","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"]
+   "sprite": ["#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#c9895a","#ffffff","#ffffff","#ffffff","#ffffff","#c9895a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#c9895a","#ffffff","#ffffff","#ffffff","#ffffff","#c9895a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"]
   },
   "laser": {
    "id": "laser",
@@ -84,7 +84,7 @@
    "fx": "#ff3b5c",
    "order": 3,
    "updatedAt": 0,
-   "sprite": ["","","","#ff3b5c","#ff3b5c","","","","","","","#9aa8c4","#5a6788","","","","","","","#9aa8c4","#5a6788","","","","","","#14182b","#9aa8c4","#5a6788","#14182b","","","","#14182b","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#14182b","","","#14182b","#9aa8c4","#ff3b5c","#ff3b5c","#5a6788","#14182b","","","#14182b","#9aa8c4","#5a6788","#5a6788","#2b3256","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""]
+   "sprite": ["","","","#ff3b5c","#ff3b5c","","","","","","","#ffffff","#ffffff","","","","","","","#ffffff","#ffffff","","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""]
   },
   "cannon": {
    "id": "cannon",
@@ -101,7 +101,7 @@
    "fx": "#ffd23f",
    "order": 4,
    "updatedAt": 0,
-   "sprite": ["","#14182b","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#14182b","","","#14182b","#9aa8c4","#5a6788","#5a6788","#2b3256","#14182b","","","#14182b","#9aa8c4","#ffd23f","#ffd23f","#2b3256","#14182b","","","#14182b","#9aa8c4","#5a6788","#5a6788","#2b3256","#14182b","","#14182b","#9aa8c4","#9aa8c4","#ffd23f","#ffd23f","#5a6788","#5a6788","#14182b","#14182b","#9aa8c4","#5a6788","#5a6788","#5a6788","#5a6788","#2b3256","#14182b","#14182b","#5a6788","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#2b3256","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"]
+   "sprite": ["","","#ffd23f","#ffd23f","#ffd23f","#ffd23f","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffd23f","#ffd23f","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""]
   },
   "spike": {
    "id": "spike",
@@ -115,7 +115,7 @@
    "fx": "#eef4ff",
    "order": 5,
    "updatedAt": 0,
-   "sprite": ["","","","#eef4ff","#eef4ff","","","","","","","#eef4ff","#9aa8c4","","","","","","#eef4ff","#9aa8c4","#9aa8c4","#5a6788","","","","","#eef4ff","#9aa8c4","#9aa8c4","#5a6788","","","","#eef4ff","#9aa8c4","#9aa8c4","#9aa8c4","#5a6788","#5a6788","","","#eef4ff","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#5a6788","","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#5a6788","#2b3256","#2b3256","#2b3256","#2b3256","#5a6788","#14182b"]
+   "sprite": ["","","","#ffffff","#ffffff","","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"]
   },
   "drill": {
    "id": "drill",
@@ -129,7 +129,7 @@
    "fx": "#ff8a2a",
    "order": 6,
    "updatedAt": 0,
-   "sprite": ["","","","#ffd23f","#ffd23f","","","","","","#ffd23f","#ff8a2a","#ff8a2a","#ffd23f","","","","","#ff3b5c","#ff8a2a","#ffd23f","#ff3b5c","","","","#ffd23f","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#ffd23f","","","#ff3b5c","#ff3b5c","#ff8a2a","#ff8a2a","#ff3b5c","#ff3b5c","","#ffd23f","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#ff3b5c","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#14182b"]
+   "sprite": ["","","","#ff8a2a","#ff8a2a","","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ff8a2a","#ff8a2a","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ff8a2a","#ff8a2a","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"]
   },
   "shield": {
    "id": "shield",
@@ -146,7 +146,7 @@
    "fx": "#54f29a",
    "order": 7,
    "updatedAt": 0,
-   "sprite": ["","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#1f9a6b","#54f29a","#54f29a","#1f9a6b","#14182b","","#14182b","#1f9a6b","#54f29a","#eef4ff","#eef4ff","#54f29a","#1f9a6b","#14182b","#14182b","#54f29a","#eef4ff","#54f29a","#54f29a","#54f29a","#1f9a6b","#14182b","#14182b","#54f29a","#54f29a","#54f29a","#54f29a","#54f29a","#1f9a6b","#14182b","#14182b","#1f9a6b","#54f29a","#54f29a","#54f29a","#1f9a6b","#1f9a6b","#14182b","","#14182b","#1f9a6b","#1f9a6b","#1f9a6b","#1f9a6b","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""]
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#ffffff","#ffffff","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#ffffff","#ffffff","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""]
   },
   "aegis": {
    "id": "aegis",
@@ -163,7 +163,7 @@
    "fx": "#b65cff",
    "order": 8,
    "updatedAt": 0,
-   "sprite": ["#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#5b2a9e","#b65cff","#b65cff","#b65cff","#b65cff","#5b2a9e","#14182b","#14182b","#b65cff","#eef4ff","#b65cff","#b65cff","#b65cff","#5b2a9e","#14182b","#14182b","#b65cff","#b65cff","#eef4ff","#eef4ff","#b65cff","#5b2a9e","#14182b","#14182b","#b65cff","#b65cff","#eef4ff","#eef4ff","#b65cff","#5b2a9e","#14182b","","#14182b","#b65cff","#b65cff","#b65cff","#5b2a9e","#14182b","","","","#14182b","#b65cff","#5b2a9e","#14182b","","","","","","#14182b","#14182b","","",""]
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#a95cff","#a95cff","#a95cff","#a95cff","#ffffff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#ffffff","#a95cff","#a95cff","#a95cff","#a95cff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""]
   },
   "propeller": {
    "id": "propeller",
@@ -178,7 +178,7 @@
    "fx": "#ff8a2a",
    "order": 9,
    "updatedAt": 0,
-   "sprite": ["","#14182b","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#14182b","","","#14182b","#5a6788","#2b3256","#2b3256","#5a6788","#14182b","","","","#14182b","#9aa8c4","#9aa8c4","#14182b","","","","","#14182b","#9aa8c4","#9aa8c4","#14182b","","","","#14182b","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#14182b","","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#5a6788","#14182b","#14182b","#5a6788","#5a6788","#5a6788","#2b3256","#2b3256","#2b3256","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"]
+   "sprite": ["","","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""]
   },
   "turbo": {
    "id": "turbo",
@@ -193,7 +193,7 @@
    "fx": "#3ce0ff",
    "order": 10,
    "updatedAt": 0,
-   "sprite": ["#14182b","#3ce0ff","#3ce0ff","","","#3ce0ff","#3ce0ff","#14182b","#14182b","#5a6788","#2b3256","","","#2b3256","#5a6788","#14182b","#14182b","#9aa8c4","#9aa8c4","#14182b","","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#9aa8c4","#3ce0ff","#3ce0ff","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#5a6788","#5a6788","#5a6788","#5a6788","#9aa8c4","#14182b","#14182b","#5a6788","#1a7fc2","#1a7fc2","#1a7fc2","#1a7fc2","#2b3256","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"]
+   "sprite": ["#2fd6ff","#2fd6ff","#2fd6ff","","","#2fd6ff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","","#ffffff","","","","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""]
   },
   "rocket": {
    "id": "rocket",
@@ -210,7 +210,7 @@
    "accel": 260,
    "blast": 18,
    "fx": "#ff8a2a",
-   "sprite": ["","","#14182b","#ff3b5c","#ff3b5c","#14182b","","","","","#14182b","#eef4ff","#eef4ff","#14182b","","","","#14182b","#14182b","#eef4ff","#eef4ff","#14182b","#14182b","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","","","#ff8a2a","#ff8a2a","","","","","","#ff8a2a","#ff8a2a","#ff8a2a","#ff8a2a","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","","#ff8a2a","#ff8a2a","","#ffffff","#ffffff"],
    "order": 11,
    "updatedAt": 0
   },
@@ -230,7 +230,7 @@
    "blast": 10,
    "homing": 2.8,
    "fx": "#ffd23f",
-   "sprite": ["","","","#14182b","#14182b","","","","","","#14182b","#ffd23f","#ffd23f","#14182b","","","","","#14182b","#eef4ff","#eef4ff","#14182b","","","","","#14182b","#9aa8c4","#eef4ff","#14182b","","","","#14182b","#14182b","#9aa8c4","#eef4ff","#14182b","#14182b","","","#ffd23f","#14182b","#9aa8c4","#9aa8c4","#14182b","#ffd23f","","","#14182b","#14182b","#5a6788","#5a6788","#14182b","#14182b","","","","","#ff8a2a","#ff8a2a","","",""],
+   "sprite": ["","","","#ffd23f","#ffd23f","","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffd23f","#ffd23f","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","","","","","#ffffff","#ffffff"],
    "order": 12,
    "updatedAt": 0
   },
@@ -249,7 +249,7 @@
    "pellets": 6,
    "spread": 0.55,
    "fx": "#ffd23f",
-   "sprite": ["#14182b","#14182b","#14182b","","","#14182b","#14182b","#14182b","#14182b","#ffd23f","#14182b","","","#14182b","#ffd23f","#14182b","#14182b","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#9aa8c4","#14182b","","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#14182b","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#5a6788","#14182b","","","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#14182b","","","#14182b","#14182b","#5a6788","#5a6788","#14182b","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["#ffd23f","#ffd23f","","#ffd23f","#ffd23f","","#ffd23f","#ffd23f","#ffffff","#ffffff","","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""],
    "order": 13,
    "updatedAt": 0
   },
@@ -267,7 +267,7 @@
    "speed": 300,
    "spread": 0.14,
    "fx": "#ffe9a3",
-   "sprite": ["#14182b","","#14182b","","","#14182b","","#14182b","#eef4ff","","#eef4ff","","","#eef4ff","","#eef4ff","#9aa8c4","","#9aa8c4","","","#9aa8c4","","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#5a6788","#14182b","#14182b","#5a6788","#9aa8c4","#9aa8c4","#ffd23f","#9aa8c4","#5a6788","#14182b","","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["#ffffff","","#ffffff","","","#ffffff","","#ffffff","#ffffff","","#ffffff","","","#ffffff","","#ffffff","#ffffff","","#ffffff","","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""],
    "order": 14,
    "updatedAt": 0
   },
@@ -284,7 +284,7 @@
    "range": 340,
    "speed": 900,
    "fx": "#8fe8ff",
-   "sprite": ["","#3ce0ff","","","","","#3ce0ff","","","#1a7fc2","#14182b","","","#14182b","#1a7fc2","","","#3ce0ff","#14182b","","","#14182b","#3ce0ff","","","#1a7fc2","#14182b","","","#14182b","#1a7fc2","","","#3ce0ff","#14182b","","","#14182b","#3ce0ff","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#5a6788","#3ce0ff","#3ce0ff","#5a6788","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","#2fd6ff","","","","","#2fd6ff","","","#ffffff","","","","","#ffffff","","","#ffffff","#2fd6ff","","","#2fd6ff","#ffffff","","","#ffffff","","","","","#ffffff","","","#ffffff","#2fd6ff","","","#2fd6ff","#ffffff","","","#ffffff","#ffffff","","","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""],
    "order": 15,
    "updatedAt": 0
   },
@@ -304,7 +304,7 @@
    "spread": 0.45,
    "mode": "flame",
    "fx": "#ff8a2a",
-   "sprite": ["","","#ffd23f","","","#ffd23f","","","","","#14182b","#ff8a2a","#ff8a2a","#14182b","","","","","","#14182b","#14182b","","","","","","#14182b","#9aa8c4","#9aa8c4","#14182b","","","","#14182b","#8f1d38","#ff3b5c","#ff3b5c","#8f1d38","#14182b","","","#14182b","#8f1d38","#ff3b5c","#ff3b5c","#8f1d38","#14182b","","","#14182b","#8f1d38","#8f1d38","#8f1d38","#8f1d38","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","#ff8a2a","","","","","#ff8a2a","","","#ffffff","#ffffff","","","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ff8a2a","#ff8a2a","#ffffff","#ffffff","","","#ffffff","#ffffff","#ff8a2a","#ff8a2a","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""],
    "order": 16,
    "updatedAt": 0
   },
@@ -323,7 +323,7 @@
    "blast": 24,
    "mode": "mine",
    "fx": "#ff3b5c",
-   "sprite": ["","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#14182b","#ff3b5c","#ff3b5c","#14182b","#14182b","","","#14182b","#ff3b5c","#eef4ff","#ff3b5c","#ff3b5c","#14182b","","","#14182b","#14182b","#ff3b5c","#ff3b5c","#14182b","#14182b","","","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#5a6788","#9aa8c4","#9aa8c4","#14182b","#5a6788","","","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b",""],
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ff3b5c","#ff3b5c","#ffffff","#ffffff","","","#ffffff","#ffffff","#ff3b5c","#ff3b5c","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff"],
    "order": 17,
    "updatedAt": 0
   },
@@ -340,7 +340,7 @@
    "range": 85,
    "mode": "tesla",
    "fx": "#9fd8ff",
-   "sprite": ["","","","#eef4ff","#eef4ff","","","","","","#eef4ff","#3ce0ff","#3ce0ff","#eef4ff","","","","","","#eef4ff","#eef4ff","","","","","","#ff8a2a","#ffd23f","#ffd23f","#ff8a2a","","","","","","#ff8a2a","#ff8a2a","","","","","","#ff8a2a","#ffd23f","#ffd23f","#ff8a2a","","","","#14182b","#5a6788","#5a6788","#5a6788","#5a6788","#14182b","","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b"],
+   "sprite": ["","","","#2fd6ff","#2fd6ff","","","","","","#2fd6ff","#ffffff","#ffffff","#2fd6ff","","","","","","#2fd6ff","#2fd6ff","","","","","","","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","","","#ffffff","#ffffff","","","","","","#2fd6ff","#2fd6ff","#2fd6ff","#2fd6ff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""],
    "order": 18,
    "updatedAt": 0
   },
@@ -357,7 +357,7 @@
    "range": 130,
    "speed": 260,
    "fx": "#54f29a",
-   "sprite": ["","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#14182b","","#14182b","#9aa8c4","#9aa8c4","#1f8f5c","#1f8f5c","#9aa8c4","#9aa8c4","#14182b","#14182b","#9aa8c4","#1f8f5c","#54f29a","#54f29a","#1f8f5c","#9aa8c4","#14182b","#14182b","#9aa8c4","#1f8f5c","#54f29a","#54f29a","#1f8f5c","#9aa8c4","#14182b","#14182b","#9aa8c4","#9aa8c4","#1f8f5c","#1f8f5c","#9aa8c4","#9aa8c4","#14182b","","#14182b","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#28304c","#28304c","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#28304c","#28304c","#28304c","#28304c","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""],
    "order": 19,
    "updatedAt": 0
   },
@@ -373,7 +373,7 @@
    "range": 40,
    "cooldown": 0.3,
    "fx": "#d6f4ff",
-   "sprite": ["#eef4ff","","","#eef4ff","#eef4ff","","","#eef4ff","","#14182b","","#3ce0ff","#3ce0ff","","#14182b","","","","#14182b","#9aa8c4","#9aa8c4","#14182b","","","#eef4ff","#3ce0ff","#9aa8c4","#3ce0ff","#3ce0ff","#9aa8c4","#9aa8c4","#eef4ff","","","#9aa8c4","#3ce0ff","#3ce0ff","#9aa8c4","","","","","#14182b","#9aa8c4","#9aa8c4","#14182b","","","","#14182b","","#5a6788","#5a6788","","#14182b","","#eef4ff","","","#14182b","#14182b","","","#eef4ff"],
+   "sprite": ["","","","#ffffff","#ffffff","","","","","#ffffff","","#ffffff","#ffffff","","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#2fd6ff","#c3cbdd","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#c3cbdd","#c3cbdd","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","","#ffffff","#ffffff","","#ffffff","","","","","#ffffff","#ffffff","","",""],
    "order": 20,
    "updatedAt": 0
   },
@@ -388,7 +388,7 @@
    "mass": 1.2,
    "hitEvery": 0.1,
    "fx": "#eef4ff",
-   "sprite": ["#eef4ff","","","#eef4ff","#eef4ff","","","#eef4ff","","#eef4ff","#eef4ff","#9aa8c4","#9aa8c4","#eef4ff","#eef4ff","","","#eef4ff","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#eef4ff","","#eef4ff","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#9aa8c4","#9aa8c4","#eef4ff","#eef4ff","#9aa8c4","#9aa8c4","#5a6788","#5a6788","#9aa8c4","#9aa8c4","#eef4ff","","#eef4ff","#9aa8c4","#9aa8c4","#9aa8c4","#9aa8c4","#eef4ff","","","#eef4ff","#eef4ff","#9aa8c4","#9aa8c4","#eef4ff","#eef4ff","","#eef4ff","","","#eef4ff","#eef4ff","","","#eef4ff"],
+   "sprite": ["#ffffff","","","#ffffff","#ffffff","","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#28304c","#28304c","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#28304c","#28304c","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","","","#ffffff","#ffffff","","","#ffffff"],
    "order": 21,
    "updatedAt": 0
   },
@@ -406,7 +406,7 @@
    "push": 220,
    "effect": "push",
    "fx": "#b65cff",
-   "sprite": ["","","","#b65cff","#b65cff","","","","","#b65cff","#6a2fa6","#6a2fa6","#6a2fa6","#6a2fa6","#b65cff","","","#6a2fa6","#14182b","#14182b","#14182b","#14182b","#6a2fa6","","#b65cff","#6a2fa6","#14182b","#b65cff","#b65cff","#14182b","#6a2fa6","#b65cff","#b65cff","#6a2fa6","#14182b","#b65cff","#b65cff","#14182b","#6a2fa6","#b65cff","","#6a2fa6","#14182b","#14182b","#14182b","#14182b","#6a2fa6","","","#b65cff","#6a2fa6","#6a2fa6","#6a2fa6","#6a2fa6","#b65cff","","","","","#b65cff","#b65cff","","",""],
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#a95cff","#a95cff","#ffffff","#ffffff","","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","#a95cff","#ffffff","#ffffff","","#ffffff","#ffffff","#a95cff","#a95cff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""],
    "order": 22,
    "updatedAt": 0
   },
@@ -424,7 +424,7 @@
    "stun": 2.5,
    "effect": "emp",
    "fx": "#3ce0ff",
-   "sprite": ["","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#1a7fc2","#1a7fc2","#1a7fc2","#1a7fc2","#14182b","","#14182b","#1a7fc2","#1a7fc2","#ffd23f","#ffd23f","#1a7fc2","#1a7fc2","#14182b","#14182b","#1a7fc2","#ffd23f","#ffd23f","#1a7fc2","#1a7fc2","#1a7fc2","#14182b","#14182b","#1a7fc2","#1a7fc2","#1a7fc2","#ffd23f","#ffd23f","#1a7fc2","#14182b","#14182b","#1a7fc2","#1a7fc2","#ffd23f","#ffd23f","#1a7fc2","#1a7fc2","#14182b","","#14182b","#1a7fc2","#1a7fc2","#1a7fc2","#1a7fc2","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#2fd6ff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#2fd6ff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""],
    "order": 23,
    "updatedAt": 0
   },
@@ -440,7 +440,7 @@
    "duration": 4,
    "cooldown": 12,
    "fx": "#8fa8ff",
-   "sprite": ["","","#5a6788","","","#5a6788","","","","#5a6788","","#9aa8c4","#9aa8c4","","#5a6788","","#5a6788","","#9aa8c4","#3ce0ff","#3ce0ff","#9aa8c4","","#5a6788","","#9aa8c4","#3ce0ff","#eef4ff","#eef4ff","#3ce0ff","#9aa8c4","","","#9aa8c4","#3ce0ff","#eef4ff","#eef4ff","#3ce0ff","#9aa8c4","","#5a6788","","#9aa8c4","#3ce0ff","#3ce0ff","#9aa8c4","","#5a6788","","#5a6788","","#9aa8c4","#9aa8c4","","#5a6788","","","","#5a6788","","","#5a6788","",""],
+   "sprite": ["","#ffffff","","#ffffff","#ffffff","","#ffffff","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#6f8cff","#ffffff","#ffffff","#6f8cff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","","#ffffff","","#ffffff","#ffffff","","#ffffff",""],
    "order": 24,
    "updatedAt": 0
   },
@@ -455,7 +455,7 @@
    "mass": 1.1,
    "rate": 3,
    "fx": "#54f29a",
-   "sprite": ["","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b","","#14182b","#eef4ff","#eef4ff","#54f29a","#54f29a","#eef4ff","#eef4ff","#14182b","#14182b","#eef4ff","#eef4ff","#54f29a","#54f29a","#eef4ff","#eef4ff","#14182b","#14182b","#54f29a","#54f29a","#54f29a","#54f29a","#54f29a","#54f29a","#14182b","#14182b","#54f29a","#54f29a","#54f29a","#54f29a","#54f29a","#54f29a","#14182b","#14182b","#eef4ff","#eef4ff","#54f29a","#54f29a","#eef4ff","#eef4ff","#14182b","#14182b","#eef4ff","#eef4ff","#54f29a","#54f29a","#eef4ff","#eef4ff","#14182b","","#14182b","#14182b","#14182b","#14182b","#14182b","#14182b",""],
+   "sprite": ["","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#3fe08a","#3fe08a","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff",""],
    "order": 25,
    "updatedAt": 0
   },
@@ -469,7 +469,7 @@
    "damage": 0,
    "mass": 0.7,
    "fx": "#ffd23f",
-   "sprite": ["","","#14182b","#14182b","#14182b","#14182b","","","","#14182b","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#14182b","","#14182b","#ffd23f","","#14182b","#14182b","","#ffd23f","#14182b","#14182b","#ffd23f","#14182b","","","#14182b","#ffd23f","#14182b","#14182b","#ffd23f","#14182b","","","#14182b","#ffd23f","#14182b","#14182b","#ffd23f","","#14182b","#14182b","","#ffd23f","#14182b","","#14182b","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#14182b","","","","#14182b","#14182b","#14182b","#14182b","",""],
+   "sprite": ["","","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","#ffffff","#ffffff","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#ffffff","#ffffff","#ffffff","#ffffff","#ffd23f","#ffffff","#ffffff","#ffd23f","#ffffff","#ffffff","#ffffff","#ffffff","#ffd23f","#ffffff","#ffffff","#ffd23f","#ffffff","#ffffff","#ffffff","#ffffff","#ffd23f","#ffd23f","#ffd23f","#ffd23f","#ffffff","#ffffff","","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","#ffffff","","","","#ffffff","#ffffff","#ffffff","#ffffff","",""],
    "order": 26,
    "updatedAt": 0
   }
