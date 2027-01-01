@@ -102,8 +102,9 @@ dt { color: var(--dim); }
 #feed div { background: #fffffff0; border-radius: 99px; padding: 4px 12px; color: var(--danger); }
 #feed .mine { color: var(--ink); }
 
-.stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; border: 1px solid #ffffffb0; background: #ffffff1a; box-shadow: 0 0 0 1px #0000001f; pointer-events: none; z-index: 2; }
+.stick { position: absolute; left: calc(env(safe-area-inset-left) + 28px); bottom: calc(env(safe-area-inset-bottom) + 40px); width: 96px; height: 96px; border-radius: 50%; border: 1px solid #ffffffb0; background: #ffffff1a; box-shadow: 0 0 0 1px #0000001f; pointer-events: none; z-index: 2; }
 .stick i { position: absolute; left: 29px; top: 29px; width: 36px; height: 36px; border-radius: 50%; background: #ffffffd9; box-shadow: 0 0 0 1px #00000026; }
+.stick.aim { left: auto; right: calc(env(safe-area-inset-right) + 28px); }
 .stick.aim i { background: #ff5a74e6; }
 
 #toast { position: fixed; left: 50%; top: max(62px, calc(env(safe-area-inset-top) + 56px)); transform: translate(-50%, -12px); width: max-content; max-width: 92vw; text-align: center;

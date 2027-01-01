@@ -4,16 +4,26 @@ export function createInput(surface, sticks) {
   const pointers = { move: null, aim: null };
   const mouse = { x: 0, y: 0, down: false, used: false };
   const RADIUS = 48;
+  const DEAD = 0.12;             // a resting thumb does not drift
+  const touch = matchMedia('(pointer: coarse)').matches;
   let enabled = false;
 
-  const show = (side, p) => {
-    const el = sticks[side];
-    el.hidden = !p;
-    if (!p) return;
-    el.style.left = `${p.ox}px`;
-    el.style.top = `${p.oy}px`;
-    el.firstElementChild.style.transform = `translate(${p.x * RADIUS}px, ${p.y * RADIUS}px)`;
+  // The sticks never move: CSS places them, and we only move the knobs.
+  const knob = (side) => {
+    const p = pointers[side];
+    sticks[side].firstElementChild.style.transform = p ? `translate(${p.x * RADIUS}px, ${p.y * RADIUS}px)` : '';
   };
+  const reveal = (on) => { sticks.move.hidden = sticks.aim.hidden = !on; };
+
+  function track(side, e) {
+    const p = pointers[side];
+    const box = sticks[side].getBoundingClientRect();
+    let x = (e.clientX - box.left - box.width / 2) / RADIUS, y = (e.clientY - box.top - box.height / 2) / RADIUS;
+    const d = Math.hypot(x, y);
+    if (d > 1) { x /= d; y /= d; } else if (d < DEAD) { x = 0; y = 0; }
+    p.x = x; p.y = y;
+    knob(side);
+  }
 
   surface.addEventListener('pointerdown', (e) => {
     if (!enabled) return;
@@ -21,33 +31,21 @@ export function createInput(surface, sticks) {
     if (e.pointerType === 'mouse') { mouse.down = true; mouse.used = true; return; }
     const side = e.clientX < surface.clientWidth / 2 ? 'move' : 'aim';
     if (pointers[side]) return;
-    pointers[side] = { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 };
+    pointers[side] = { id: e.pointerId, x: 0, y: 0 };
     surface.setPointerCapture(e.pointerId);
-    show(side, pointers[side]);
+    reveal(true);
+    track(side, e);
   });
 
   surface.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') { mouse.x = e.clientX; mouse.y = e.clientY; mouse.used = true; return; }
-    for (const side of ['move', 'aim']) {
-      const p = pointers[side];
-      if (!p || p.id !== e.pointerId) continue;
-      let dx = (e.clientX - p.ox) / RADIUS, dy = (e.clientY - p.oy) / RADIUS;
-      const d = Math.hypot(dx, dy);
-      if (d > 1) {
-        // Drag the base along so reversing direction is instant.
-        p.ox += (dx / d) * (d - 1) * RADIUS;
-        p.oy += (dy / d) * (d - 1) * RADIUS;
-        dx /= d; dy /= d;
-      }
-      p.x = dx; p.y = dy;
-      show(side, p);
-    }
+    for (const side of ['move', 'aim']) if (pointers[side]?.id === e.pointerId) track(side, e);
   });
 
   const release = (e) => {
     if (e.pointerType === 'mouse') { mouse.down = false; return; }
     for (const side of ['move', 'aim']) {
-      if (pointers[side]?.id === e.pointerId) { pointers[side] = null; show(side, null); }
+      if (pointers[side]?.id === e.pointerId) { pointers[side] = null; knob(side); }
     }
   };
   surface.addEventListener('pointerup', release);
@@ -61,11 +59,11 @@ export function createInput(surface, sticks) {
   function clear() {
     keys.clear(); mouse.down = false;
     pointers.move = pointers.aim = null;
-    show('move', null); show('aim', null);
+    knob('move'); knob('aim');
   }
 
   return {
-    enable(on) { enabled = on; clear(); },
+    enable(on) { enabled = on; clear(); reveal(on && touch); },
     /** shipScreen: where the player's ship is on screen, for mouse aiming. */
     read(shipScreen) {
       const key = (...c) => (c.some((k) => keys.has(k)) ? 1 : 0);

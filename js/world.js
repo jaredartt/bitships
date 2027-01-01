@@ -13,6 +13,9 @@ const RAM_THRESHOLD = 45;        // impact speed where bumping starts to hurt
 const SHIELD_DELAY = 2.2;
 const SPAWN_SHIELD = 2.5;
 
+/** Seconds a fresh wound takes to fade from hot orange to scorched. */
+export const FLASH = 0.35;
+
 const CRIT_CHANCE = 1 / 24;
 const CRIT_POWER = 1.5;
 
@@ -240,7 +243,7 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
   // The core soaks up everything: it cannot be drilled once and then ignored.
   const radius = cell.bit.kind === 'core' ? 0 : hit?.radius || 0;
   const { removed, spare } = carve(cell, damage, u, v, du, dv, world.rng, radius);
-  cell.flash = 0.18;
+  cell.flash = FLASH;
   ship.version++;
   ship.dirty = true;
   if (attacker && attacker !== ship) ship.lastHitBy = attacker;
@@ -527,7 +530,7 @@ export function step(world, dt) {
     if (ship.invuln > 0) ship.invuln -= dt;
     for (const c of ship.cells) {
       if (c.cool > 0) c.cool -= dt;
-      if (c.flash > 0) { c.flash -= dt; if (c.flash <= 0) ship.version++; }
+      if (c.flash > 0) { c.flash = Math.max(0, c.flash - dt); ship.version++; }   // redraw while it fades
       if (c.bit.kind !== 'shield') continue;
       if (c.shieldHit > 0) c.shieldHit -= dt;
       if (c.shieldWait > 0) c.shieldWait -= dt;

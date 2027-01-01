@@ -1,7 +1,7 @@
 // Draws the arena: background, ships, shots, effects, minimap.
 import { TILE, GRID } from './ship.js';
 import { makeCanvas } from './sprites.js';
-import { cellWorld } from './world.js';
+import { FLASH, cellWorld } from './world.js';
 
 const SHIP_PX = GRID * TILE + 2;   // +2 leaves room for the outline
 
@@ -80,7 +80,11 @@ export function createRenderer(canvas, sprites, settings) {
         const wound = c.left < c.art.total && [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
           .some(([a, b]) => a >= 0 && b >= 0 && a < TILE && b < TILE && c.art.solid[b * TILE + a] && !c.px[b * TILE + a]);
         // Fresh wounds glow hot, old ones stay scorched.
-        if (wound) color = c.flash > 0 ? [255, 176, 66] : [color[0] * 0.5, color[1] * 0.4, color[2] * 0.4];
+        if (wound) {
+          const heat = (c.flash / FLASH) ** 2;        // eases out
+          const burnt = [color[0] * 0.5, color[1] * 0.4, color[2] * 0.4];
+          color = burnt.map((v, n) => v + ([255, 176, 66][n] - v) * heat);
+        }
         put(i, color);
         alive.push(i);
       }
