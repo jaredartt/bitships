@@ -7,4 +7,4 @@ Browser game (plain ES modules, no build step, no dependencies), served by GitHu
 - `data/gamedata.json` is also written by the admin page (Publish button): pull before editing it and never overwrite the owner's art or numbers. Entries merge by `updatedAt`.
 - The owner paints the bit art themselves in `admin.html`; the defaults are placeholders.
 - Files cached offline are listed in `sw.js` (SHELL); add new ones there.
-- The publish branch is set in `js/publish.js` (DEFAULT_TARGET) and must match the GitHub Pages source branch.
+- The live site is the `gh-pages` branch (https://jaredartt.github.io/bitships/); the admin's Publish button commits there too. To ship a change: `git fetch origin gh-pages`, merge it (it may hold the owner's published art), test, push the work branch, then `git push origin HEAD:gh-pages`. The owner approved pushing to `gh-pages` for this.

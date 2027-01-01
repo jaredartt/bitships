@@ -1,5 +1,7 @@
 # BITSHIPS
 
+**Jugar:** https://jaredartt.github.io/bitships/
+
 Juego de navegador pixelart, top-down y con físicas: construyes tu nave con **bits** de 8×8, entras en una arena llena de bots y destrozas sus cores para ganar coins.
 
 ## Cómo se juega

@@ -4,7 +4,7 @@ import { mergeData, readJSON, writeJSON } from './data.js';
 
 const KEY = 'bitships.github.v1';
 const PATH = 'data/gamedata.json';
-export const DEFAULT_TARGET = { owner: 'jaredartt', repo: 'bitships', branch: 'claude/ecstatic-hawking-aeq2ig' };
+export const DEFAULT_TARGET = { owner: 'jaredartt', repo: 'bitships', branch: 'gh-pages' };
 
 export const loadTarget = () => ({ ...DEFAULT_TARGET, token: '', ...readJSON(KEY) });
 export const saveTarget = (target) => writeJSON(KEY, target);
