@@ -1,6 +1,6 @@
 // No zoom and no iOS magnifier: not by pinching, double tapping or holding.
 const TYPING = 'input, textarea, select';
-const SURFACES = 'canvas, .stick, .cp-square, .cp-track';   // driven by pointer events
+const SURFACES = 'canvas, .stick, .pad, .cp-square, .cp-track';   // driven by pointer events
 const element = (node) => (node.closest ? node : node.parentElement);
 const typing = (e) => element(e.target)?.closest(TYPING);
 const opts = { passive: false };

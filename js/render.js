@@ -1,4 +1,4 @@
-// Draws the arena: background, ships, shots, effects, minimap.
+// Draws the arena: background, ships, shots, effects.
 import { TILE, GRID } from './ship.js';
 import { makeCanvas } from './sprites.js';
 import { FLASH, cellWorld } from './world.js';
@@ -124,7 +124,7 @@ export function createRenderer(canvas, sprites, settings) {
 
   function drawShields(world, ship) {
     for (const c of ship.cells) {
-      if (c.bit.kind !== 'shield' || c.hp <= 0 || c.shieldDown || c.shield <= 0) continue;
+      if (!c.up) continue;
       const p = cellWorld(ship, c);
       const r = c.bit.radius || 16;
       const power = c.shield / c.bit.shield;
@@ -174,9 +174,6 @@ export function createRenderer(canvas, sprites, settings) {
     if (event.type === 'hit') {
       if (near) spawn(event.x, event.y, 3, event.color || '#fff', 60, 0.3);
       if (event.ship === player) addTrauma(traumaFor(event));
-      if (event.crit && near && (event.ship === player || event.attacker === player)) {
-        texts.push({ x: event.x, y: event.y - 8, life: 0.8, text: 'CRITICAL HIT!' });
-      }
     } else if (event.type === 'carve') {
       if (!near) return;
       // Knocked-off pixels spray back towards where the blow came from.
@@ -333,15 +330,8 @@ export function createRenderer(canvas, sprites, settings) {
     // Labels are drawn in screen space so the text stays crisp.
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const toScreen = (x, y) => [(x - cam.x) * cam.zoom + W / 2, (y - cam.y) * cam.zoom + H / 2];
-    g.textAlign = 'center';
-    g.font = '11px Lexend, system-ui, sans-serif';
     for (const ship of visible) {
       const [x, y] = toScreen(ship.x, ship.y);
-      const top = y - ship.radius * cam.zoom - 6;
-      if (ship !== player) {
-        g.fillStyle = light ? '#fff' : '#000a'; g.fillText(`${ship.name} · ${ship.cells.length}`, x + 1, top + 1);
-        g.fillStyle = light ? '#8a1030' : '#ffd7de'; g.fillText(`${ship.name} · ${ship.cells.length}`, x, top);
-      }
       const hp = Math.max(0, ship.core.hp / ship.core.maxHp);
       if (hp < 1 || ship === player) {
         const bw = 30, by = y + ship.radius * cam.zoom + 6;
@@ -350,6 +340,7 @@ export function createRenderer(canvas, sprites, settings) {
         g.fillRect(x - bw / 2, by, bw * hp, 3);
       }
     }
+    g.textAlign = 'center';
     g.font = '12px "Press Start 2P", monospace';
     for (let i = texts.length - 1; i >= 0; i--) {
       const t = texts[i];
@@ -364,23 +355,11 @@ export function createRenderer(canvas, sprites, settings) {
     return { toScreen };
   }
 
-  function minimap(target, world, player) {
-    const m = target.getContext('2d');
-    const size = target.width;
-    m.clearRect(0, 0, size, size);
-    for (const ship of world.ships) {
-      const me = ship === player;
-      const d = me ? 6 : ship.startCount > 16 ? 4 : 2;
-      m.fillStyle = me ? '#12141a' : '#ff5c7a';
-      m.fillRect((ship.x / world.size) * size - d / 2, (ship.y / world.size) * size - d / 2, d, d);
-    }
-  }
-
   function reset(x, y) {
     particles.length = 0; texts.length = 0; crumbs.length = 0;
     cam.x = x; cam.y = y; cam.trauma = 0;
   }
 
   resize();
-  return { resize, draw, handle, minimap, reset, cam };
+  return { resize, draw, handle, reset, cam };
 }

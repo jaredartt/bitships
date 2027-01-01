@@ -13,6 +13,12 @@ Juego de navegador pixelart, top-down y con físicas: construyes tu nave con **b
 
 Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a pantalla completa.
 
+## Controles
+
+- **Un joystick (izquierda):** cerca del centro gira y apunta; empujado más allá del círculo punteado, además vuela.
+- **Botones (derecha):** uno por cada cosa que puedas activar: cada tipo de arma (se mantiene pulsado), escudos (se encienden y apagan; gastan carga) y boost (hélices; gasta combustible). Puedes deslizar el dedo entre botones.
+- Arriba: el top 3 y pausa. Funciona en vertical y horizontal.
+
 ## Daño y destrucción
 
 - La destrucción es **píxel a píxel**: cada impacto abre un cráter por el lado por donde entra, los píxeles salen volando y lo que se queda suelto se cae. Los disparos pasan por los agujeros, y si la resistencia no gasta todo su daño (o un escudo se rompe), siguen hacia delante hasta el siguiente bit. Un bit funciona mientras le quede al menos el 30 % de sus píxeles; por debajo se apaga (se ve gris) y quedan píxeles sueltos de función, con la misma resistencia. Si eso le pasa a un conector, todo lo que colgaba de él sale volando. Si le pasa al core, la nave muere. La idea viene de [Cortex Command](https://github.com/cortex-command-community/Cortex-Command-Community-Project).

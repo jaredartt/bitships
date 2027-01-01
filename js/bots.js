@@ -166,7 +166,7 @@ export function thinkBot(world, ship, dt) {
     if (c.bit.kind === 'spike') hasSpikes = true;
   }
 
-  let mx = 0, my = 0, aim = null, fire = false;
+  let mx = 0, my = 0, aim = null, fire = false, shields = false, boost = false;
   if (t) {
     const core = cellWorld(t, t.core);
     const dx = core.x - ship.x, dy = core.y - ship.y;
@@ -174,6 +174,8 @@ export function thinkBot(world, ship, dt) {
     const lead = gunRange ? (d / 240) * brain.skill : 0;
     aim = Math.atan2(dx + t.vx * lead, -(dy + t.vy * lead)) + brain.noise;
     const fleeing = ship.core.hp < ship.core.maxHp * 0.35;
+    shields = d < 230;
+    boost = fleeing;
     if (fleeing) {
       mx = -dx / d; my = -dy / d;
     } else if (gunRange) {
@@ -205,4 +207,5 @@ export function thinkBot(world, ship, dt) {
   // Gentler bots are a touch slower.
   const pace = 0.65 + brain.skill * 0.35;
   input.mx = mx * pace; input.my = my * pace; input.aim = aim; input.fire = fire;
+  input.shields = shields; input.boost = boost;
 }

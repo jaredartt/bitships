@@ -19,6 +19,7 @@ let data, bits, sprites, save, renderer, input, garage;
 let world = null;
 let player = null;
 let screen = 'menu';
+let paused = false;
 let run = null;           // stats of the current life
 let respawns = [];
 let shipScreen = null;
@@ -37,8 +38,17 @@ function newArena() {
   renderer.reset(world.ships[0]?.x ?? world.size / 2, world.ships[0]?.y ?? world.size / 2);
 }
 
+function setPaused(on) {
+  paused = on && screen === 'game';
+  $('pause-menu').hidden = !paused;
+  input.enable(screen === 'game' && !paused);
+  if (paused) input.read(null);
+}
+
 function show(name) {
   screen = name;
+  paused = false;
+  $('pause-menu').hidden = true;
   for (const s of SCREENS) $(s).hidden = s !== name;
   $('hud').hidden = name !== 'game';
   input.enable(name === 'game');
@@ -100,18 +110,13 @@ function launch() {
   renderer.reset(player.x, player.y);
   run = { coins: 0, start: world.time, deadAt: 0, killer: '', armed: isArmed(player) };
   $('kills').textContent = '0';
-  $('feed').replaceChildren();
+  input.setShip(player);
   show('game');
+  hudTimer = 0;
+  updateHud(0);
   if (unarmed) toast('Your ship has no weapons: flying the free Rookie.');
   else if (loose.length) toast(`Not all parts are connected: ${loose.length} stayed behind.`);
   audio.play('coin');
-}
-
-function feed(text, mine) {
-  const line = el('div', { class: mine ? 'mine' : '' }, text);
-  $('feed').prepend(line);
-  while ($('feed').children.length > 3) $('feed').lastChild.remove();
-  setTimeout(() => line.remove(), 3500);
 }
 
 function onEvent(e) {
@@ -141,9 +146,6 @@ function onEvent(e) {
       run.killer = e.killer?.name || '';
       run.deadAt = world.time;
     }
-    if (e.killer && (mine || e.ship === player)) {
-      feed(mine ? `You destroyed ${e.ship.name}` : `${e.killer.name} destroyed you`, mine);
-    }
   }
 }
 
@@ -160,7 +162,7 @@ function tick() {
   retireBots(world, player && !player.dead ? player : renderer.cam);
   if (player && !player.dead && run.armed && !isArmed(player)) {
     run.armed = false;
-    toast('No weapons left! Ram them, or EXIT and relaunch.');
+    toast('No weapons left! Ram them, or pause and exit.');
   }
   const bots = world.ships.filter((s) => s.brain).length;
   while (bots + respawns.length < data.settings.botCount) respawns.push(world.time + 2 + Math.random() * 3);
@@ -173,11 +175,8 @@ function updateHud(dt) {
   if (hudTimer > 0) return;
   hudTimer = 0.25;
   const ranking = world.ships.slice().sort((a, b) => b.kills - a.kills || b.cells.length - a.cells.length);
-  const rows = ranking.slice(0, 5);
-  if (player && !player.dead && !rows.includes(player)) rows.push(player);
-  $('leaders').replaceChildren(...rows.map((s) => el('li', { class: s === player ? 'me' : '', value: ranking.indexOf(s) + 1 },
-    el('span', {}, s.name), el('b', {}, String(s.kills)))));
-  renderer.minimap($('minimap'), world, player);
+  $('leaders').replaceChildren(...ranking.slice(0, 3).map((s, i) => el('li', { class: s === player ? 'me' : '' },
+    `${i + 1}`, el('span', {}, s.name), el('b', {}, String(s.kills)))));
 }
 
 function showDeath() {
@@ -197,14 +196,17 @@ function frame(now) {
   const dt = Math.min(0.05, (now - previous) / 1000 || 0);
   previous = now;
   if (screen === 'garage' || !world) return;
-  pending += dt;
-  while (pending >= STEP) { tick(); pending -= STEP; }
+  if (!paused) {
+    pending += dt;
+    while (pending >= STEP) { tick(); pending -= STEP; }
+  }
   const focus = player && !player.dead ? player : null;
   // Without a player the camera drifts after a bot (or stays on the wreck).
-  const view = renderer.draw(world, focus || (screen === 'menu' || screen === 'lobby' ? world.ships[0] : { x: renderer.cam.x, y: renderer.cam.y, radius: 20 }), dt);
+  const view = renderer.draw(world, focus || (screen === 'menu' || screen === 'lobby' ? world.ships[0] : { x: renderer.cam.x, y: renderer.cam.y, radius: 20 }), paused ? 0 : dt);
   shipScreen = focus ? view.toScreen(focus.x, focus.y) : null;
   if (screen === 'game') {
     updateHud(dt);
+    if (player && !player.dead) input.refresh(player);
     if (player?.dead && world.time - run.deadAt > 1.4) showDeath();
   }
 }
@@ -220,20 +222,26 @@ async function boot() {
   audio.setMuted(save.muted);
   document.documentElement.style.setProperty('--space', data.settings.background);
   renderer = createRenderer($('arena'), sprites, data.settings);
-  input = createInput($('arena'), { move: $('stick-move'), aim: $('stick-aim') });
+  input = createInput($('arena'), $('stick'), $('pad'));
   garage = createGarage($('garage'), {
     data, bits, sprites, save,
     onBack: () => go('menu'),
     onChange: updateCoins,
   });
   addEventListener('resize', () => renderer.resize());
+  // iOS settles the new size a moment after the phone is turned.
+  addEventListener('orientationchange', () => setTimeout(() => renderer.resize(), 300));
+  $('pause').addEventListener('click', () => setPaused(true));
+  $('resume').addEventListener('click', () => setPaused(false));
+  addEventListener('keydown', (e) => { if (e.code === 'Escape' || e.code === 'KeyP') setPaused(!paused); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) setPaused(true); });
   for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => go(b.dataset.go));
   $('launch').addEventListener('click', launch);
   $('respawn').addEventListener('click', launch);
   $('leave').addEventListener('click', () => go('menu'));
-  const mute = $('mute');
-  const label = () => { mute.textContent = `SOUND: ${save.muted ? 'OFF' : 'ON'}`; };
-  mute.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); persist(save); audio.unlock(); label(); });
+  const mutes = [$('mute'), $('mute-game')];
+  const label = () => { for (const m of mutes) m.textContent = `SOUND: ${save.muted ? 'OFF' : 'ON'}`; };
+  for (const mute of mutes) mute.addEventListener('click', () => { save.muted = !save.muted; audio.setMuted(save.muted); persist(save); audio.unlock(); label(); });
   label();
   addEventListener('pointerdown', audio.unlock, { once: true });
 

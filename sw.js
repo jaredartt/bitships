@@ -1,5 +1,5 @@
 // Network first, so updates show up right away; the cache is only for playing offline.
-const CACHE = 'bitships-v4';
+const CACHE = 'bitships-v5';
 const SHELL = [
   './', 'index.html', 'admin.html', 'css/style.css', 'css/admin.css', 'data/gamedata.json', 'manifest.webmanifest',
   'js/main.js', 'js/data.js', 'js/save.js', 'js/ship.js', 'js/pixels.js', 'js/nozoom.js', 'js/sprites.js', 'js/world.js', 'js/bots.js', 'js/render.js',

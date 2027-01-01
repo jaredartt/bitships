@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bitMap, mergeData } from '../js/data.js';
 import { coinReward, canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
+import { actionsFor } from '../js/input.js';
 import { starterCells, fitToInventory, loadSave, rookieCells } from '../js/save.js';
 import { createWorld, makeShip, step, damageCell, pixelAt, cellWorld, finalDamage } from '../js/world.js';
 import { generateShip, spawnBot, thinkBot } from '../js/bots.js';
@@ -273,6 +274,7 @@ test('what a breaking shield does not stop goes through', () => {
   s.invuln = 0;
   const gen = s.cells[1];
   gen.shield = 5;
+  s.input.shields = true;
   const p = cellWorld(s, gen);
   w.shots.push({ x: p.x, y: p.y - 22, vx: 0, vy: 200, life: 1, damage: 30, color: '#fff', big: false, owner: null });
   for (let i = 0; i < 20; i++) step(w, 1 / 60);
@@ -291,4 +293,41 @@ test('the starter bits can never run out, and they make an armed ship', () => {
   const rookie = rookieCells(data, bits);
   assert.equal(rookie.length, 8);
   assert.ok(rookie.some((c) => bits[c.id].kind === 'laser'));
+});
+
+test('each weapon type fires from its own button', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C, y: C - 1, id: 'laser', rot: 0 }, { x: C + 1, y: C, id: 'cannon', rot: 0 }], { x: 500, y: 500 });
+  s.input.arms = { cannon: true };
+  step(w, 1 / 60);
+  assert.deepEqual(w.shots.map((sh) => sh.damage), [22]);
+  assert.deepEqual(actionsFor(s).map((a) => a.key), ['fire:laser', 'fire:cannon']);
+});
+
+test('shields only work while raised, and run down', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C, y: C - 1, id: 'shield', rot: 0 }], { x: 500, y: 500 });
+  const gen = s.cells[1];
+  step(w, 1 / 60);
+  assert.equal(gen.up, false);
+  s.input.shields = true;
+  for (let i = 0; i < 60; i++) step(w, 1 / 60);
+  assert.ok(gen.up && gen.shield < gen.bit.shield, 'it drains while up');
+  s.input.shields = false;
+  for (let i = 0; i < 120; i++) step(w, 1 / 60);
+  assert.equal(gen.shield, gen.bit.shield);
+});
+
+test('boost pushes harder and uses fuel', () => {
+  const speed = (boost) => {
+    const w = world();
+    const s = makeShip(w, [coreCell(), { x: C, y: C + 1, id: 'propeller', rot: 2 }], { x: 900, y: 900 });
+    s.input = { mx: 0, my: -1, aim: null, fire: false, boost };
+    for (let i = 0; i < 60; i++) step(w, 1 / 60);
+    return [Math.hypot(s.vx, s.vy), s.fuel];
+  };
+  const [slow, full] = speed(false), [fast, used] = speed(true);
+  assert.ok(fast > slow * 1.4, `${fast} vs ${slow}`);
+  assert.equal(full, 1);
+  assert.ok(used < 0.7);
 });

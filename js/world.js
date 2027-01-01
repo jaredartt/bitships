@@ -16,6 +16,13 @@ const SPAWN_SHIELD = 2.5;
 /** Seconds a fresh wound takes to fade from hot orange to scorched. */
 export const FLASH = 0.35;
 
+/** A raised shield lasts this long if nothing hits it. */
+const SHIELD_SECONDS = 9;
+/** Boost: how much harder the engines push, how long a full tank lasts and refills. */
+const BOOST_POWER = 1.8;
+const BOOST_SECONDS = 2.5;
+const BOOST_REFILL = 6;
+
 const CRIT_CHANCE = 1 / 24;
 const CRIT_POWER = 1.5;
 
@@ -58,13 +65,16 @@ export function makeShip(world, cells, { x, y, angle = 0, name = 'Pilot', isPlay
         x: c.x, y: c.y, id: c.id, rot: c.rot, bit,
         cool: 0, flash: 0, throttle: 0,
         shield: bit.kind === 'shield' ? bit.shield : 0,
-        shieldWait: 0, shieldDown: false, shieldHit: 0,
+        shieldWait: 0, shieldDown: false, shieldHit: 0, up: false,
       };
       initPixels(cell);
       return cell;
     }),
     startCount: cells.length,
-    input: { mx: 0, my: 0, aim: null, fire: false },
+    // fire: every weapon; arms: { bitId: true } for some of them.
+    input: { mx: 0, my: 0, aim: null, fire: false, arms: null, shields: false, boost: false },
+    fuel: 1,
+    boosting: false,
     dead: false,
     invuln: SPAWN_SHIELD,
     spikeTimers: new Map(),
@@ -127,7 +137,8 @@ export function dirWorld(ship, rot) {
 function drive(world, ship, dt) {
   const { mx, my, aim } = ship.input;
   const mag = Math.min(1, Math.hypot(mx, my));
-  const moving = mag > 0.12;
+  const moving = mag > 0.12 || ship.boosting;
+  const power = ship.boosting ? BOOST_POWER : 1;
 
   // Desired heading: aim if given, otherwise where we are going.
   let target = null;
@@ -143,11 +154,12 @@ function drive(world, ship, dt) {
 
   // Move direction in ship coordinates.
   const cos = Math.cos(ship.angle), sin = Math.sin(ship.angle);
-  const lx = moving ? mx * cos + my * sin : 0;
-  const ly = moving ? -mx * sin + my * cos : 0;
+  let lx = moving ? mx * cos + my * sin : 0;
+  let ly = moving ? -mx * sin + my * cos : 0;
+  if (ship.boosting && mag <= 0.12) { lx = 0; ly = -1; }     // boost alone goes forward
 
   let fx = 0, fy = 0, torque = 0;
-  const core = ship.core.bit.thrust || 0;
+  const core = (ship.core.bit.thrust || 0) * power;
   fx += lx * core;
   fy += ly * core;
 
@@ -163,7 +175,7 @@ function drive(world, ship, dt) {
     if (Math.abs(lever) > 2 && Math.abs(turn) > 0.25) u += Math.sign(lever) * turn * (moving ? 0.5 : 0.25);
     u = clamp(u, 0, 1);
     c.throttle += (u - c.throttle) * Math.min(1, dt * 14);
-    const f = (c.bit.thrust || 0) * c.throttle * c.integrity;
+    const f = (c.bit.thrust || 0) * c.throttle * c.integrity * power;
     fx += dx * f;
     fy += dy * f;
     torque += lever * f;
@@ -260,6 +272,7 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
 function fireLasers(world, ship) {
   for (const c of ship.cells) {
     if (c.bit.kind !== 'laser' || c.hp <= 0 || c.cool > 0) continue;
+    if (!ship.input.fire && !ship.input.arms?.[c.id]) continue;
     const p = cellWorld(ship, c);
     const d = dirWorld(ship, c.rot);
     const speed = c.bit.speed || 220;
@@ -289,7 +302,7 @@ function shotHits(world, shot) {
     if (dx * dx + dy * dy > reach * reach) continue;
 
     for (const c of ship.cells) {
-      if (c.bit.kind !== 'shield' || c.hp <= 0 || c.shieldDown || c.shield <= 0) continue;
+      if (!c.up) continue;
       const p = cellWorld(ship, c);
       if (Math.hypot(shot.x - p.x, shot.y - p.y) <= (c.bit.radius || 16)) {
         const { damage, crit } = finalDamage(shot.damage, world.rng);
@@ -297,7 +310,7 @@ function shotHits(world, shot) {
         c.shield -= damage;
         c.shieldWait = SHIELD_DELAY;
         c.shieldHit = 0.2;
-        if (c.shield <= 0) { c.shield = 0; c.shieldDown = true; }
+        if (c.shield <= 0) { c.shield = 0; c.shieldDown = true; c.up = false; }
         ship.lastHitBy = shot.owner;
         world.events.push({ type: 'shield', x: shot.x, y: shot.y, ship, color: c.bit.fx, damage, crit, impact: damage / c.bit.shield });
         if (spare < 1) return true;
@@ -528,20 +541,29 @@ export function step(world, dt) {
   for (const ship of world.ships) {
     if (ship.dead) continue;
     if (ship.invuln > 0) ship.invuln -= dt;
+    const engines = ship.cells.some((c) => c.bit.kind === 'propeller' && c.hp > 0);
+    // An emptied tank has to refill a little before it fires again.
+    ship.boosting = !!ship.input.boost && engines && ship.fuel > (ship.boosting ? 0 : 0.2);
+    ship.fuel = clamp(ship.fuel + (ship.boosting ? -dt / BOOST_SECONDS : dt / BOOST_REFILL), 0, 1);
     for (const c of ship.cells) {
       if (c.cool > 0) c.cool -= dt;
       if (c.flash > 0) { c.flash = Math.max(0, c.flash - dt); ship.version++; }   // redraw while it fades
       if (c.bit.kind !== 'shield') continue;
       if (c.shieldHit > 0) c.shieldHit -= dt;
       if (c.shieldWait > 0) c.shieldWait -= dt;
-      else if (c.shield < c.bit.shield) {
+      // Up: it slowly runs down. Down: it recharges.
+      c.up = !!ship.input.shields && c.hp > 0 && !c.shieldDown && c.shield > 0;
+      if (c.up) {
+        c.shield = Math.max(0, c.shield - (c.bit.shield / SHIELD_SECONDS) * dt);
+        if (c.shield <= 0) { c.shieldDown = true; c.up = false; }
+      } else if (c.shieldWait <= 0 && c.shield < c.bit.shield) {
         c.shield = Math.min(c.bit.shield, c.shield + (c.bit.regen || 0) * dt);
         if (c.shieldDown && c.shield >= c.bit.shield * 0.4) c.shieldDown = false;
       }
     }
     drive(world, ship, dt);
     integrate(world, ship, dt);
-    if (ship.input.fire) fireLasers(world, ship);
+    if (ship.input.fire || ship.input.arms) fireLasers(world, ship);
   }
 
   for (let i = 0; i < world.ships.length; i++) {
