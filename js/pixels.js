@@ -7,8 +7,11 @@
 import { TILE, DIRS, isStructural } from './ship.js';
 
 const N = TILE;
-/** A bit is destroyed once this share of its pixels is gone. */
-export const BREAK_AT = 0.7;
+/** A bit keeps working while at least this share of its pixels is alive. */
+export const WORKS_AT = 0.3;
+
+/** How many pixels a bit of `total` pixels must lose to stop working. */
+export const pixelsToDisable = (total) => total - Math.ceil(total * WORKS_AT - 1e-9) + 1;
 
 const cache = new WeakMap();
 
@@ -60,13 +63,14 @@ export function initPixels(cell) {
   cell.art = art;
   cell.px = Uint8Array.from(art.solid);
   cell.left = art.total;
-  cell.need = Math.max(1, Math.ceil(art.total * BREAK_AT));
+  cell.need = Math.max(1, pixelsToDisable(art.total));
   cell.pixelHp = Math.max(0.01, (cell.bit.hp || 1) / cell.need);
   cell.wear = 0;
   cell.maxHp = cell.bit.hp || 1;
   updateHp(cell);
 }
 
+/** hp is what is left before the bit stops working; at 0 it is just pixels. */
 export function updateHp(cell) {
   const gone = cell.art.total - cell.left;
   cell.hp = gone >= cell.need ? 0 : Math.max(0.001, cell.maxHp - gone * cell.pixelHp - cell.wear);
@@ -91,16 +95,16 @@ export function carve(cell, energy, u, v, du, dv, rng = Math.random) {
 
   const removed = [];
   cell.wear += energy;
-  const gone = () => cell.art.total - cell.left;
   for (const [, i] of order) {
-    if (cell.wear < cell.pixelHp || gone() >= cell.need) break;
+    if (cell.wear < cell.pixelHp) break;
     cell.px[i] = 0;
     cell.left--;
     cell.wear -= cell.pixelHp;
     removed.push(i);
   }
+  // Energy only carries on once there is nothing left here to stop it.
   let spare = 0;
-  if (gone() >= cell.need) { spare = cell.wear; cell.wear = 0; }
+  if (cell.left <= 0) { spare = cell.wear; cell.wear = 0; }
   updateHp(cell);
   return { removed, spare };
 }
@@ -148,7 +152,8 @@ export function findLoose(cells, bits) {
 
   while (queue.length) {
     const [cell, piece] = queue.shift();
-    if (!isStructural(bits[cell.id])) continue;
+    // A destroyed connector (under 30%) holds nothing, even if pixels still touch.
+    if (!isStructural(bits[cell.id]) || cell.hp <= 0) continue;
     DIRS.forEach(([dx, dy], dir) => {
       const next = at.get(key(cell.x + dx, cell.y + dy));
       if (!next) return;

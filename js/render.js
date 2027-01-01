@@ -72,6 +72,10 @@ export function createRenderer(canvas, sprites, settings) {
         drawn[i] = 1;
         if (!c.px[k] || !c.art.color[k]) continue;
         let color = toRgb(c.art.color[k]);
+        if (c.hp <= 0) {           // switched off: dull grey pixels
+          const grey = (color[0] * 0.3 + color[1] * 0.5 + color[2] * 0.2) * 0.55 + 18;
+          color = [grey, grey, grey + 6];
+        }
         const x = k % TILE, y = Math.floor(k / TILE);
         const wound = c.left < c.art.total && [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
           .some(([a, b]) => a >= 0 && b >= 0 && a < TILE && b < TILE && c.art.solid[b * TILE + a] && !c.px[b * TILE + a]);
@@ -116,7 +120,7 @@ export function createRenderer(canvas, sprites, settings) {
 
   function drawShields(world, ship) {
     for (const c of ship.cells) {
-      if (c.bit.kind !== 'shield' || c.shieldDown || c.shield <= 0) continue;
+      if (c.bit.kind !== 'shield' || c.hp <= 0 || c.shieldDown || c.shield <= 0) continue;
       const p = cellWorld(ship, c);
       const r = c.bit.radius || 16;
       const power = c.shield / c.bit.shield;

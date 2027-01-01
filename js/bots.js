@@ -135,7 +135,7 @@ function chooseTarget(world, ship) {
   return best;
 }
 
-export const isArmed = (ship) => ship.cells.some((c) => c.bit.kind === 'laser' || c.bit.kind === 'spike');
+export const isArmed = (ship) => ship.cells.some((c) => c.hp > 0 && (c.bit.kind === 'laser' || c.bit.kind === 'spike'));
 
 /** Quietly swap out bots that lost every weapon, once the player is not looking. */
 export function retireBots(world, focus) {
@@ -161,6 +161,7 @@ export function thinkBot(world, ship, dt) {
 
   let gunRange = 0, hasSpikes = false;
   for (const c of ship.cells) {
+    if (c.hp <= 0) continue;
     if (c.bit.kind === 'laser' && c.rot === 0) gunRange = Math.max(gunRange, c.bit.range || 160);
     if (c.bit.kind === 'spike') hasSpikes = true;
   }
@@ -186,7 +187,7 @@ export function thinkBot(world, ship, dt) {
     fire = !!gunRange && d < gunRange + 20 && Math.abs(wrapAngle(aim - ship.angle)) < 0.35;
     if (!gunRange && !hasSpikes) { mx = -dx / d; my = -dy / d; aim = null; }
     // Unarmed at the front but armed elsewhere: just keep shooting.
-    if (!gunRange && ship.cells.some((c) => c.bit.kind === 'laser')) fire = d < 170;
+    if (!gunRange && ship.cells.some((c) => c.bit.kind === 'laser' && c.hp > 0)) fire = d < 170;
   } else {
     mx = Math.sin(brain.wander) * 0.7;
     my = -Math.cos(brain.wander) * 0.7;

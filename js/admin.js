@@ -5,7 +5,7 @@ import { spriteCanvas, drawRotated, spriteURL } from './sprites.js';
 import { openColorPicker, colorField } from './colorpicker.js';
 import { loadTarget, saveTarget, publish, serialize } from './publish.js';
 import { el, toast, dialog } from './ui.js';
-import { bitArt, BREAK_AT } from './pixels.js';
+import { bitArt, pixelsToDisable } from './pixels.js';
 import { TILE } from './ship.js';
 
 const N = TILE;
@@ -245,7 +245,7 @@ function bitsView() {
         [...FIELDS.common, ...FIELDS[bit.kind]]
           .filter(([key]) => !(bit.kind === 'core' && key === 'cost'))
           .map(([key, label, step]) => numberRow(label, bit[key] ?? 0, step, prop(key))),
-        el('p', { class: 'dim' }, `Each pixel takes ${(bit.hp / Math.max(1, Math.ceil(bitArt(bit, 0).total * BREAK_AT))).toFixed(1)} damage to break off. More resistance = fewer pixels lost per hit.`),
+        el('p', { class: 'dim' }, `Each pixel takes ${(bit.hp / Math.max(1, pixelsToDisable(bitArt(bit, 0).total))).toFixed(1)} damage to break off. More resistance = fewer pixels lost per hit. Below 30% of its pixels the bit stops working.`),
         el('div', { class: 'field' }, el('label', {}, 'Effect colour'), colorField(bit.fx || '#ffffff', prop('fx'), 'Effect colour')),
         bit.id !== 'core' && el('button', {
           class: 'btn small danger',

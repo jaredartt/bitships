@@ -101,7 +101,7 @@ export function recompute(ship) {
     inertia += c.cm * (rx * rx + ry * ry + (TILE * TILE) / 6);
     const d = Math.hypot(rx, ry);
     radius = Math.max(radius, d + BIT_R);
-    if (c.bit.kind === 'shield') reach = Math.max(reach, d + (c.bit.radius || 0));
+    if (c.bit.kind === 'shield' && c.hp > 0) reach = Math.max(reach, d + (c.bit.radius || 0));
   }
   ship.grid = Array(GRID * GRID);
   for (const c of ship.cells) ship.grid[c.y * GRID + c.x] = c;
@@ -150,6 +150,7 @@ function drive(world, ship, dt) {
 
   for (const c of ship.cells) {
     if (c.bit.kind !== 'propeller') continue;
+    if (c.hp <= 0) { c.throttle = 0; continue; }
     // Nozzle points along rot, so the push is the opposite way.
     const a = (c.rot * Math.PI) / 2;
     const dx = -Math.sin(a), dy = Math.cos(a);
@@ -196,7 +197,7 @@ export function pixelAt(ship, wx, wy) {
   const gx = Math.floor(lx / TILE + 0.5) + CENTER, gy = Math.floor(ly / TILE + 0.5) + CENTER;
   if (gx < 0 || gy < 0 || gx >= GRID || gy >= GRID) return null;
   const cell = ship.grid[gy * GRID + gx];
-  if (!cell || cell.hp <= 0) return null;
+  if (!cell || cell.left <= 0) return null;
   const u = lx - (gx - CENTER) * TILE + HALF, v = ly - (gy - CENTER) * TILE + HALF;
   const i = Math.min(TILE - 1, Math.floor(v)) * TILE + Math.min(TILE - 1, Math.floor(u));
   // The core is a ball of energy: a hit through a hole in it still counts, so
@@ -220,7 +221,7 @@ function pixelsWorld(ship, cell, indices) {
  * the damage comes from the top. Returns the energy left over if the bit gave way.
  */
 export function damageCell(world, ship, cell, amount, attacker, hit) {
-  if (ship.dead || cell.hp <= 0 || amount <= 0) return 0;
+  if (ship.dead || cell.left <= 0 || amount <= 0) return 0;
   if (ship.invuln > 0) return 0;
   const cos = Math.cos(ship.angle), sin = Math.sin(ship.angle);
   let u = HALF, v = 0, du = 0, dv = 1, vx = 0, vy = 0;
@@ -251,7 +252,7 @@ export function damageCell(world, ship, cell, amount, attacker, hit) {
 
 function fireLasers(world, ship) {
   for (const c of ship.cells) {
-    if (c.bit.kind !== 'laser' || c.cool > 0) continue;
+    if (c.bit.kind !== 'laser' || c.hp <= 0 || c.cool > 0) continue;
     const p = cellWorld(ship, c);
     const d = dirWorld(ship, c.rot);
     const speed = c.bit.speed || 220;
@@ -281,7 +282,7 @@ function shotHits(world, shot) {
     if (dx * dx + dy * dy > reach * reach) continue;
 
     for (const c of ship.cells) {
-      if (c.bit.kind !== 'shield' || c.shieldDown || c.shield <= 0) continue;
+      if (c.bit.kind !== 'shield' || c.hp <= 0 || c.shieldDown || c.shield <= 0) continue;
       const p = cellWorld(ship, c);
       if (Math.hypot(shot.x - p.x, shot.y - p.y) <= (c.bit.radius || 16)) {
         const { damage, crit } = finalDamage(shot.damage, world.rng);
@@ -384,9 +385,10 @@ function collide(world, a, b) {
 
     if (-vn > RAM_THRESHOLD) {
       const dmg = (-vn - RAM_THRESHOLD) * 0.12;
-      // Spikes are built for ramming: they take none of the impact.
-      if (deepest.ca.bit.kind !== 'spike') damageCell(world, a, deepest.ca, dmg, b, { x: px, y: py, dx: -nx * -vn, dy: -ny * -vn });
-      if (deepest.cb.bit.kind !== 'spike') damageCell(world, b, deepest.cb, dmg, a, { x: px, y: py, dx: nx * -vn, dy: ny * -vn });
+      // Spikes are built for ramming: they take none of the impact while whole.
+      const braced = (c) => c.bit.kind === 'spike' && c.hp > 0;
+      if (!braced(deepest.ca)) damageCell(world, a, deepest.ca, dmg, b, { x: px, y: py, dx: -nx * -vn, dy: -ny * -vn });
+      if (!braced(deepest.cb)) damageCell(world, b, deepest.cb, dmg, a, { x: px, y: py, dx: nx * -vn, dy: ny * -vn });
       world.events.push({ type: 'bump', x: px, y: py, ship: a, other: b });
     }
   }
@@ -460,10 +462,8 @@ function breakBits(world, ship) {
   let changed = true;
   while (changed) {
     changed = false;
-    for (const c of ship.cells.filter((cell) => cell.hp <= 0)) {
-      const p = cellWorld(ship, c);
-      world.events.push({ type: 'break', x: p.x, y: p.y, ship, color: c.bit.fx });
-      addChunk(world, ship, c, alivePixels(c), 30);
+    // Bits with no pixels at all are gone.
+    for (const c of ship.cells.filter((cell) => cell.left <= 0)) {
       ship.cells.splice(ship.cells.indexOf(c), 1);
       changed = true;
     }
@@ -476,6 +476,15 @@ function breakBits(world, ship) {
       changed = true;
     }
     if (ship.core.hp <= 0) { destroy(world, ship); return; }
+  }
+  // Under 30% a bit switches off. Its pixels stay, as tough as before.
+  for (const c of ship.cells) {
+    if (c.hp > 0 || c.off) continue;
+    c.off = true;
+    c.shield = 0;
+    c.throttle = 0;
+    const p = cellWorld(ship, c);
+    world.events.push({ type: 'break', x: p.x, y: p.y, ship, color: c.bit.fx });
   }
   recompute(ship);
 }

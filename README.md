@@ -15,7 +15,7 @@ Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a 
 
 ## Daño y destrucción
 
-- La destrucción es **píxel a píxel**: cada impacto abre un cráter por el lado por donde entra, los píxeles salen volando y lo que se queda suelto se cae. Los disparos pasan por los agujeros. La idea viene de [Cortex Command](https://github.com/cortex-command-community/Cortex-Command-Community-Project).
+- La destrucción es **píxel a píxel**: cada impacto abre un cráter por el lado por donde entra, los píxeles salen volando y lo que se queda suelto se cae. Los disparos pasan por los agujeros. Un bit funciona mientras le quede al menos el 30 % de sus píxeles; por debajo se apaga (se ve gris) y quedan píxeles sueltos de función, con la misma resistencia. Si eso le pasa a un conector, todo lo que colgaba de él sale volando. Si le pasa al core, la nave muere. La idea viene de [Cortex Command](https://github.com/cortex-command-community/Cortex-Command-Community-Project).
 - Cada golpe usa la tirada de **Pokémon**: entre el 85 % y el 100 % del daño, y 1 de cada 24 es crítico (x1,5).
 - Más **resistencia** = menos píxeles perdidos por golpe. Más **daño** = más píxeles.
 - La cámara tiembla según daño final ÷ resistencia (técnica de "trauma" de Squirrel Eiserloh). Se regula en ADMIN > World.

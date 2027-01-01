@@ -190,3 +190,49 @@ test('a hit reports how much of the bit it took, for the camera shake', () => {
   assert.ok(impact('connector', 22) > impact('connector', 7));
   assert.ok(impact('connector', 22) > impact('plate', 22));
 });
+
+test('a bit works down to 30% of its pixels, then is just pixels', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C, y: C - 1, id: 'laser', rot: 0 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  const gun = s.cells[1];
+  const total = gun.art.total;
+  const share = () => gun.left / total;
+  while (gun.hp > 0) { assert.ok(share() >= 0.3, `working at ${share()}`); damageCell(w, s, gun, gun.pixelHp * 1.2, null); }
+  assert.ok(share() < 0.3, `off at ${share()}`);
+  step(w, 1 / 60);
+  assert.equal(s.cells.length, 2, 'its pixels stay on the ship');
+  assert.ok(gun.left > 0);
+  w.shots.length = 0;
+  s.input.fire = true;
+  step(w, 1 / 60);
+  assert.equal(w.shots.length, 0, 'a switched-off laser does not fire');
+  const before = gun.left;
+  damageCell(w, s, gun, gun.pixelHp * 3, null);
+  assert.ok(before - gun.left >= 2 && before - gun.left <= 5, 'same toughness per pixel');
+});
+
+test('a core under 30% means the ship is destroyed', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell()], { x: 500, y: 500 });
+  s.invuln = 0;
+  while (s.core.hp > 0) damageCell(w, s, s.core, 10, null);
+  step(w, 1 / 60);
+  assert.equal(s.dead, true);
+});
+
+test('destroying a connector throws off everything that hung from it', () => {
+  const w = world();
+  const s = makeShip(w, [
+    coreCell(),
+    { x: C + 1, y: C, id: 'connector', rot: 0 }, { x: C + 2, y: C, id: 'connector', rot: 0 },
+    { x: C + 2, y: C - 1, id: 'laser', rot: 0 }, { x: C + 3, y: C, id: 'laser', rot: 1 },
+  ], { x: 500, y: 500 });
+  s.invuln = 0;
+  const box = s.cells[1];
+  while (box.hp > 0) damageCell(w, s, box, box.pixelHp, null);
+  assert.ok(box.left > 0, 'its pixels are still there');
+  step(w, 1 / 60);
+  assert.deepEqual(s.cells.map((c) => c.id), ['core', 'connector']);
+  assert.ok(w.debris.length >= 3, 'the rest is floating away');
+});
