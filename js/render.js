@@ -1,6 +1,6 @@
 // Draws the arena: background, ships, shots, effects, minimap.
 import { TILE, GRID } from './ship.js';
-import { makeCanvas, drawRotated } from './sprites.js';
+import { makeCanvas } from './sprites.js';
 import { cellWorld } from './world.js';
 
 const SHIP_PX = GRID * TILE + 2;   // +2 leaves room for the outline
@@ -10,7 +10,28 @@ export function createRenderer(canvas, sprites, settings) {
   const particles = [];
   const texts = [];
   const cache = new WeakMap();
-  const cam = { x: 0, y: 0, zoom: 2, shake: 0 };
+  const chunkCache = new WeakMap();
+  const crumbs = [];           // single pixels knocked off
+  const rgb = new Map();
+  const toRgb = (hex) => {
+    let v = rgb.get(hex);
+    if (!v) { const k = parseInt(hex.slice(1), 16); rgb.set(hex, (v = [k >> 16, (k >> 8) & 255, k & 255])); }
+    return v;
+  };
+  const cam = { x: 0, y: 0, zoom: 2, trauma: 0, time: 0 };
+
+  // Camera shake after Squirrel Eiserloh's GDC talk "Juicing Your Cameras With
+  // Math": hits add trauma (0..1), trauma fades in a straight line, and the
+  // shake is trauma squared moved by smooth noise, in position and rotation.
+  const SHAKE_PX = 16, SHAKE_ANGLE = 0.06;
+  const noise = (seed, t) => {
+    const at = (i) => { const v = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453; return (v - Math.floor(v)) * 2 - 1; };
+    const i = Math.floor(t), f = t - i;
+    return at(i) + (at(i + 1) - at(i)) * f * f * (3 - 2 * f);
+  };
+  const addTrauma = (amount) => { cam.trauma = Math.min(1, cam.trauma + amount); };
+  /** Bigger final damage against weaker resistance shakes harder. */
+  const traumaFor = (event) => 0.18 + 0.9 * Math.min(1, event.impact) + (event.crit ? 0.15 : 0);
   let W = 0, H = 0, dpr = 1;
   // Glows and white outlines vanish on a light arena, so adapt to its colour.
   const n = parseInt(settings.background.slice(1), 16);
@@ -37,34 +58,48 @@ export function createRenderer(canvas, sprites, settings) {
   function shipImage(ship) {
     let entry = cache.get(ship);
     if (entry && entry.version === ship.version) return entry.canvas;
-    if (!entry) { entry = { canvas: makeCanvas(SHIP_PX, SHIP_PX), raw: makeCanvas(SHIP_PX, SHIP_PX) }; cache.set(ship, entry); }
-    const raw = entry.raw.getContext('2d');
-    raw.imageSmoothingEnabled = false;
-    raw.clearRect(0, 0, SHIP_PX, SHIP_PX);
-    for (const c of ship.cells) {
-      const x = c.x * TILE + 1, y = c.y * TILE + 1;
-      drawRotated(raw, sprites[c.id], x, y, TILE, c.rot);
-      const damage = 1 - c.hp / c.maxHp;
-      raw.globalCompositeOperation = 'source-atop';
-      if (damage > 0.05) {
-        // Cracks: more dark pixels the more hurt the bit is.
-        raw.fillStyle = 'rgba(5,5,15,0.75)';
-        const n = Math.ceil(damage * 14);
-        for (let i = 0; i < n; i++) raw.fillRect(x + ((i * 5 + c.x) % 8), y + ((i * 3 + i * i + c.y) % 8), 1, 1);
-      }
-      if (c.flash > 0) { raw.fillStyle = 'rgba(255,255,255,0.8)'; raw.fillRect(x, y, TILE, TILE); }
-      raw.globalCompositeOperation = 'source-over';
-    }
+    if (!entry) { entry = { canvas: makeCanvas(SHIP_PX, SHIP_PX) }; cache.set(ship, entry); }
     const out = entry.canvas.getContext('2d');
-    out.clearRect(0, 0, SHIP_PX, SHIP_PX);
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) out.drawImage(entry.raw, dx, dy);
-    out.globalCompositeOperation = 'source-in';
-    out.fillStyle = ship.isPlayer ? (light ? '#12141a' : '#ffffff') : '#5a1030';
-    out.fillRect(0, 0, SHIP_PX, SHIP_PX);
-    out.globalCompositeOperation = 'source-over';
-    out.drawImage(entry.raw, 0, 0);
+    const img = out.createImageData(SHIP_PX, SHIP_PX);
+    const d = img.data;
+    const put = (i, [r, g2, b]) => { d[i * 4] = r; d[i * 4 + 1] = g2; d[i * 4 + 2] = b; d[i * 4 + 3] = 255; };
+    const drawn = new Uint8Array(SHIP_PX * SHIP_PX);   // pixels of the intact art
+    const alive = [];
+    for (const c of ship.cells) {
+      for (let k = 0; k < TILE * TILE; k++) {
+        if (!c.art.solid[k]) continue;
+        const i = (c.y * TILE + 1 + Math.floor(k / TILE)) * SHIP_PX + c.x * TILE + 1 + (k % TILE);
+        drawn[i] = 1;
+        if (!c.px[k] || !c.art.color[k]) continue;
+        let color = toRgb(c.art.color[k]);
+        const x = k % TILE, y = Math.floor(k / TILE);
+        const wound = c.left < c.art.total && [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]
+          .some(([a, b]) => a >= 0 && b >= 0 && a < TILE && b < TILE && c.art.solid[b * TILE + a] && !c.px[b * TILE + a]);
+        // Fresh wounds glow hot, old ones stay scorched.
+        if (wound) color = c.flash > 0 ? [255, 176, 66] : [color[0] * 0.5, color[1] * 0.4, color[2] * 0.4];
+        put(i, color);
+        alive.push(i);
+      }
+    }
+    // Outline the outer silhouette only, so holes show space through them.
+    const edge = toRgb(ship.isPlayer ? (light ? '#12141a' : '#ffffff') : '#5a1030');
+    for (const i of alive) {
+      for (const j of [i - 1, i + 1, i - SHIP_PX, i + SHIP_PX]) if (!drawn[j] && !d[j * 4 + 3]) put(j, edge);
+    }
+    out.putImageData(img, 0, 0);
     entry.version = ship.version;
     return entry.canvas;
+  }
+
+  function chunkImage(chunk) {
+    let c = chunkCache.get(chunk);
+    if (c) return c;
+    const r = Math.ceil(Math.max(...chunk.pixels.map((p) => Math.max(Math.abs(p.x), Math.abs(p.y))))) + 1;
+    c = makeCanvas(r * 2, r * 2);
+    const cg = c.getContext('2d');
+    for (const p of chunk.pixels) { cg.fillStyle = p.color; cg.fillRect(Math.round(p.x + r - 0.5), Math.round(p.y + r - 0.5), 1, 1); }
+    chunkCache.set(chunk, c);
+    return c;
   }
 
   function drawShip(world, ship) {
@@ -130,16 +165,32 @@ export function createRenderer(canvas, sprites, settings) {
     const near = Math.abs(event.x - cam.x) < 300 && Math.abs(event.y - cam.y) < 400;
     if (event.type === 'hit') {
       if (near) spawn(event.x, event.y, 3, event.color || '#fff', 60, 0.3);
-      if (event.ship === player) cam.shake = Math.min(5, cam.shake + 1.2);
+      if (event.ship === player) addTrauma(traumaFor(event));
+      if (event.crit && near && (event.ship === player || event.attacker === player)) {
+        texts.push({ x: event.x, y: event.y - 8, life: 0.8, text: 'CRITICAL HIT!' });
+      }
+    } else if (event.type === 'carve') {
+      if (!near) return;
+      // Knocked-off pixels spray back towards where the blow came from.
+      for (const p of event.pixels) {
+        if (!p.color || crumbs.length > 700) continue;
+        const kick = 0.06 + Math.random() * 0.16;
+        crumbs.push({
+          x: p.x, y: p.y, color: p.color, life: 0.6 + Math.random() * 0.9,
+          vx: event.ship.vx * 0.5 - event.vx * kick + (Math.random() - 0.5) * 55,
+          vy: event.ship.vy * 0.5 - event.vy * kick + (Math.random() - 0.5) * 55,
+        });
+      }
     } else if (event.type === 'shield') {
       if (near) spawn(event.x, event.y, 4, event.color, 70, 0.3);
+      if (event.ship === player) addTrauma(traumaFor(event));
     } else if (event.type === 'break') {
       if (near) { spawn(event.x, event.y, 12, event.color || '#fff', 80, 0.5, 2); spawn(event.x, event.y, 6, '#ffd23f', 50, 0.4); }
     } else if (event.type === 'death') {
       spawn(event.x, event.y, 45, '#ffd23f', 120, 0.8, 2.5);
       spawn(event.x, event.y, 35, '#ff3b5c', 90, 1.0, 2);
       spawn(event.x, event.y, 20, '#ffffff', 160, 0.4);
-      if (near) cam.shake = Math.min(8, cam.shake + 4);
+      if (near) addTrauma(0.35);
       if (event.killer === player && event.ship !== player) {
         texts.push({ x: event.x, y: event.y, life: 1.8, text: `+${event.reward} COIN${event.reward === 1 ? '' : 'S'}` });
       }
@@ -198,22 +249,28 @@ export function createRenderer(canvas, sprites, settings) {
     const view = 250 + Math.max(0, (player?.radius || 20) - 20) * 2.5;
     const want = Math.max(1, Math.min(W, H) / view);
     cam.zoom += (want - cam.zoom) * (1 - Math.exp(-dt * 3));
-    cam.shake *= Math.exp(-dt * 9);
+    cam.time += dt;
+    cam.trauma = Math.max(0, cam.trauma - dt * 1.5);
+    const shake = cam.trauma * cam.trauma * (settings.shake ?? 1);
+    const t = cam.time * 22;
 
     background(world);
     const s = cam.zoom * dpr;
-    const sx = (Math.random() - 0.5) * cam.shake, sy = (Math.random() - 0.5) * cam.shake;
-    g.setTransform(s, 0, 0, s,
-      Math.round(canvas.width / 2 - (cam.x + sx) * s), Math.round(canvas.height / 2 - (cam.y + sy) * s));
+    const ox = SHAKE_PX * dpr * shake * noise(1, t), oy = SHAKE_PX * dpr * shake * noise(2, t);
+    g.setTransform(1, 0, 0, 1, canvas.width / 2 + ox, canvas.height / 2 + oy);
+    g.rotate(SHAKE_ANGLE * shake * noise(3, t));
+    g.translate(Math.round(-cam.x * s), Math.round(-cam.y * s));
+    g.scale(s, s);
     g.imageSmoothingEnabled = false;
     arena(world);
 
     for (const d of world.debris) {
+      const img = chunkImage(d);
       g.save();
       g.globalAlpha = Math.min(1, d.life);
       g.translate(d.x, d.y);
       g.rotate(d.angle);
-      g.drawImage(sprites[d.id], -TILE / 2, -TILE / 2);
+      g.drawImage(img, -img.width / 2, -img.height / 2);
       g.restore();
     }
 
@@ -238,6 +295,17 @@ export function createRenderer(canvas, sprites, settings) {
     g.globalCompositeOperation = 'source-over';
 
     for (const ship of visible) drawShip(world, ship);
+
+    for (let i = crumbs.length - 1; i >= 0; i--) {
+      const p = crumbs[i];
+      p.life -= dt;
+      if (p.life <= 0) { crumbs.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.97; p.vy *= 0.97;
+      g.globalAlpha = Math.min(1, p.life * 2);
+      g.fillStyle = p.color;
+      g.fillRect(p.x - 0.5, p.y - 0.5, 1, 1);
+    }
+    g.globalAlpha = 1;
     for (const ship of visible) drawShields(world, ship);
 
     g.globalCompositeOperation = glow;
@@ -301,8 +369,8 @@ export function createRenderer(canvas, sprites, settings) {
   }
 
   function reset(x, y) {
-    particles.length = 0; texts.length = 0;
-    cam.x = x; cam.y = y; cam.shake = 0;
+    particles.length = 0; texts.length = 0; crumbs.length = 0;
+    cam.x = x; cam.y = y; cam.trauma = 0;
   }
 
   resize();

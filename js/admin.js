@@ -5,6 +5,7 @@ import { spriteCanvas, drawRotated, spriteURL } from './sprites.js';
 import { openColorPicker, colorField } from './colorpicker.js';
 import { loadTarget, saveTarget, publish, serialize } from './publish.js';
 import { el, toast, dialog } from './ui.js';
+import { bitArt, BREAK_AT } from './pixels.js';
 import { TILE } from './ship.js';
 
 const N = TILE;
@@ -228,7 +229,7 @@ function bitsView() {
   if (!list.some((b) => b.id === selected)) selected = 'core';
   const bit = data.bits[selected];
   const kindSelect = el('select', { 'aria-label': 'Kind of new bit' }, KINDS.map((k) => el('option', { value: k }, k)));
-  const prop = (key) => (value) => { bit[key] = value; touch(bit); };
+  const prop = (key) => (value) => { bit[key] = value; touch(bit); if (key === 'hp') render(); };
 
   return [
     el('div', { class: 'bit-list' }, list.map((b) => el('button', {
@@ -244,6 +245,7 @@ function bitsView() {
         [...FIELDS.common, ...FIELDS[bit.kind]]
           .filter(([key]) => !(bit.kind === 'core' && key === 'cost'))
           .map(([key, label, step]) => numberRow(label, bit[key] ?? 0, step, prop(key))),
+        el('p', { class: 'dim' }, `Each pixel takes ${(bit.hp / Math.max(1, Math.ceil(bitArt(bit, 0).total * BREAK_AT))).toFixed(1)} damage to break off. More resistance = fewer pixels lost per hit.`),
         el('div', { class: 'field' }, el('label', {}, 'Effect colour'), colorField(bit.fx || '#ffffff', prop('fx'), 'Effect colour')),
         bit.id !== 'core' && el('button', {
           class: 'btn small danger',
@@ -286,6 +288,7 @@ function worldView() {
     numberRow('Smallest bot (bits)', s.botMinBits, 1, (n) => prop('botMinBits')(Math.max(2, Math.round(n)))),
     numberRow('Biggest bot (bits)', s.botMaxBits, 1, (n) => prop('botMaxBits')(Math.min(90, Math.round(n)))),
     numberRow('Bot skill (0 to 1)', s.botSkill, 0.1, (n) => prop('botSkill')(Math.min(1, n))),
+    numberRow('Camera shake (0 = off)', s.shake ?? 1, 0.1, (n) => prop('shake')(Math.min(2, n))),
     el('h3', {}, 'COINS'),
     numberRow('Coins per core', s.coinsPerCore, 1, prop('coinsPerCore')),
     numberRow('+1 coin every N bits', s.bitsPerExtraCoin, 1, (n) => prop('bitsPerExtraCoin')(Math.max(1, Math.round(n)))),

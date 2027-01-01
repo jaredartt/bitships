@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { bitMap, mergeData } from '../js/data.js';
 import { coinReward, canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
 import { starterCells, fitToInventory } from '../js/save.js';
-import { createWorld, makeShip, step, damageCell } from '../js/world.js';
+import { createWorld, makeShip, step, damageCell, pixelAt, cellWorld, finalDamage } from '../js/world.js';
 import { generateShip, spawnBot, thinkBot } from '../js/bots.js';
 
 const data = JSON.parse(fs.readFileSync(new URL('../data/gamedata.json', import.meta.url)));
@@ -90,7 +90,7 @@ test('breaking a connector leaves debris', () => {
   damageCell(w, s, s.cells.find((c) => c.id === 'connector'), 999, null);
   step(w, 1 / 60);
   assert.equal(s.cells.length, 5);
-  assert.equal(w.debris.length, 2);   // its laser and propeller (the broken box just vanishes)
+  assert.ok(w.debris.length >= 2);   // its laser, its propeller and what is left of the box
 });
 
 test('bot designs are valid and armed', () => {
@@ -117,4 +117,76 @@ test('a full arena of bots fights without blowing up the numbers', () => {
   }
   for (const s of w.ships) assert.ok(Number.isFinite(s.x + s.y + s.vx + s.vy + s.angle));
   assert.ok(deaths > 0, 'bots should destroy each other sometimes');
+});
+
+const lone = (w, id) => {
+  const s = makeShip(w, [coreCell(), { x: C, y: C - 1, id, rot: 0 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  return s;
+};
+const lost = (s, i = 1) => s.cells[i].art.total - s.cells[i].left;
+
+test('a hit eats pixels on the side it comes from', () => {
+  const w = world();
+  const s = lone(w, 'connector');
+  const cell = s.cells[1];
+  const p = cellWorld(s, cell);
+  damageCell(w, s, cell, 10, null, { x: p.x - 4, y: p.y, dx: 200, dy: 0 });
+  const gone = [...cell.px.keys()].filter((i) => !cell.px[i] && cell.art.solid[i]);
+  assert.ok(gone.length >= 8, `${gone.length} pixels`);
+  assert.ok(gone.every((i) => i % 8 <= 4), 'only the left side is damaged');
+  assert.equal(pixelAt(s, p.x - 3.5, p.y), null, 'there is a hole now');
+  assert.ok(pixelAt(s, p.x + 3.5, p.y), 'the far side is intact');
+});
+
+test('tougher bits lose fewer pixels, stronger hits take more', () => {
+  const w = world();
+  const hit = (id, dmg) => { const s = lone(w, id); damageCell(w, s, s.cells[1], dmg, null); return lost(s); };
+  assert.ok(hit('plate', 20) < hit('connector', 20));
+  assert.ok(hit('connector', 22) > hit('connector', 6));
+  assert.ok(hit('connector', 6) > 0);
+});
+
+test('cutting a joint drops what is beyond it', () => {
+  const w = world();
+  const s = makeShip(w, [coreCell(), { x: C + 1, y: C, id: 'connector', rot: 0 }, { x: C + 2, y: C, id: 'laser', rot: 1 }], { x: 500, y: 500 });
+  s.invuln = 0;
+  const box = s.cells[1];
+  // Saw straight through the middle of the box.
+  for (let y = 0; y < 8; y++) { box.px[y * 8 + 3] = 0; box.px[y * 8 + 4] = 0; box.left -= 2; }
+  s.dirty = true;
+  step(w, 1 / 60);
+  assert.equal(s.cells.length, 2, 'the laser floated away');
+  assert.ok([...s.cells[1].px.keys()].every((i) => !s.cells[1].px[i] || i % 8 < 3), 'only the near half stays');
+  assert.equal(w.debris.length, 2);
+});
+
+test('weak hits still wear a tough bit down in the end', () => {
+  const w = world();
+  const s = lone(w, 'plate');
+  for (let i = 0; i < 300 && s.cells.length > 1; i++) { damageCell(w, s, s.cells[1], 1, null); step(w, 1 / 60); }
+  assert.equal(s.cells.length, 1);
+});
+
+test('the damage roll is the Pokémon one: 85-100%, sometimes x1.5', () => {
+  const rng = seeded(5);
+  const rolls = Array.from({ length: 5000 }, () => finalDamage(100, rng));
+  const normal = rolls.filter((r) => !r.crit).map((r) => r.damage);
+  assert.equal(Math.min(...normal), 85);
+  assert.equal(Math.max(...normal), 100);
+  const crits = rolls.length - normal.length;
+  assert.ok(crits > 120 && crits < 300, `${crits} critical hits`);
+  assert.ok(rolls.every((r) => !r.crit || r.damage >= 127));
+});
+
+test('a hit reports how much of the bit it took, for the camera shake', () => {
+  const w = world();
+  const impact = (id, dmg) => {
+    const s = lone(w, id);
+    w.events.length = 0;
+    damageCell(w, s, s.cells[1], dmg, null);
+    return w.events.find((e) => e.type === 'hit').impact;
+  };
+  assert.ok(impact('connector', 22) > impact('connector', 7));
+  assert.ok(impact('connector', 22) > impact('plate', 22));
 });
