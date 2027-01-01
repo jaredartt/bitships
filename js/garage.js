@@ -2,7 +2,7 @@
 import { el, toast, dialog, menu } from './ui.js';
 import { GRID, TILE, CENTER, cellAt, canPlace, autoRot, splitConnected, shipStats, countById, coreCell, isStructural } from './ship.js';
 import { drawRotated, spriteURL, makeCanvas, outlined } from './sprites.js';
-import { MAX_PRESETS, maxUsed, persist } from './save.js';
+import { MAX_PRESETS, maxUsed, persist, rookieCells } from './save.js';
 import { liveBits } from './data.js';
 import { play } from './audio.js';
 
@@ -33,20 +33,45 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
 
   root.replaceChildren(
     el('header', { class: 'bar' },
-      el('button', { class: 'btn small', onclick: () => onBack() }, '‹ BACK'),
+      el('button', { class: 'btn small', onclick: () => leave() }, '‹ BACK'),
       el('h2', {}, 'GARAGE'),
-      el('div', { class: 'coins' }, el('i', { class: 'coin' }), coins)),
+      el('div', { class: 'row tight' },
+        el('div', { class: 'coins' }, el('i', { class: 'coin' }), coins),
+        el('button', { class: 'btn small primary', onclick: () => saveShip() }, 'SAVE'))),
     el('div', { class: 'garage-body' },
       el('div', { class: 'preset-row' }, chips,
         el('button', {
           class: 'btn tiny', 'aria-label': 'Ship options',
-          onclick: () => menu(preset().name, [['RENAME', rename], ['COPY', duplicate], ['EMPTY', clearShip], ['DELETE', remove]]),
+          onclick: () => menu(preset().name, [['RENAME', rename], ['COPY', duplicate], ['FREE ROOKIE', useRookie], ['EMPTY', clearShip], ['DELETE', remove]]),
         }, '⋯')),
       gridWrap,
       el('div', { class: 'tools' }, buildBtn, eraseBtn, mirrorBtn, rotateBtn, removeBtn),
       stats,
       detail,
       parts));
+
+  /** Parts that are not attached to the core, on the ship being edited. */
+  const loose = (p = preset()) => splitConnected(p.cells, bits).removed;
+  const count = (n) => `${n} part${n > 1 ? 's are' : ' is'} not connected`;
+
+  function saveShip() {
+    persist(save);
+    const n = loose().length;
+    if (!n) { play('coin'); return toast('Ship saved!'); }
+    play('nope');
+    dialog({ title: 'NOT ALL CONNECTED', message: `${count(n)} to the core (marked in red). Connect or remove them.`, ok: 'OK' });
+  }
+
+  async function leave() {
+    const bad = save.presets.findIndex((p) => loose(p).length);
+    if (bad < 0) return onBack();
+    save.active = bad;
+    picked = null;
+    changed();
+    play('nope');
+    const n = loose().length;
+    if (await dialog({ title: 'NOT ALL CONNECTED', message: `On "${preset().name}", ${count(n)} (in red). They will not fly with you.`, ok: 'LEAVE' })) onBack();
+  }
 
   function changed() {
     persist(save);
@@ -77,6 +102,12 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
     changed();
   }
 
+  function useRookie() {
+    preset().cells = rookieCells(data, bits);
+    picked = null;
+    changed();
+  }
+
   function clearShip() {
     preset().cells = [coreCell()];
     picked = null;
@@ -95,9 +126,7 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
     if (mirror && x !== CENTER) targets.push({ x: 2 * CENTER - x, y });
     const rest = cells.filter((c) => c.id === 'core' || !targets.some((t) => t.x === c.x && t.y === c.y));
     if (rest.length === cells.length) return;
-    const { kept, removed } = splitConnected(rest, bits);
-    preset().cells = kept;
-    if (removed.length) toast(`${removed.length} loose bit${removed.length > 1 ? 's' : ''} returned to stock`);
+    preset().cells = rest;
     picked = null;
     play('break', 0.5);
     changed();
@@ -191,6 +220,13 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
     for (const c of cells) drawRotated(sg, sprites[c.id], c.x * TILE, c.y * TILE, TILE, c.rot);
     const px = cell / TILE;
     g.drawImage(outlined(ship), -px, -px, grid.width + 2 * px, grid.height + 2 * px);
+    g.strokeStyle = '#d6284a';
+    g.lineWidth = Math.max(2, cell / 16);
+    for (const c of loose()) {
+      g.fillStyle = '#d6284a55';
+      g.fillRect(c.x * cell, c.y * cell, cell, cell);
+      g.strokeRect(c.x * cell + g.lineWidth / 2, c.y * cell + g.lineWidth / 2, cell - g.lineWidth, cell - g.lineWidth);
+    }
     if (picked && cells.includes(picked)) {
       g.strokeStyle = '#12141a';
       g.lineWidth = Math.max(2, cell / 12);
@@ -236,14 +272,15 @@ export function createGarage(root, { data, bits, sprites, save, onBack, onChange
     rotateBtn.disabled = !turnable;
     removeBtn.disabled = !picked || picked.id === 'core';
 
-    const s = shipStats(cells, bits, data.settings);
+    const { kept: flying, removed: adrift } = splitConnected(cells, bits);
+    const s = shipStats(flying, bits, data.settings);
     const speed = Math.round((s.thrust + (bits.core?.thrust || 0)) / (s.mass * 1.5));
-    const engines = cells.some((c) => bits[c.id].kind === 'propeller');
-    const weapons = cells.some((c) => ['laser', 'spike'].includes(bits[c.id].kind));
+    const engines = flying.some((c) => bits[c.id].kind === 'propeller');
+    const weapons = flying.some((c) => ['laser', 'spike'].includes(bits[c.id].kind));
     stats.replaceChildren(
       ...[['BITS', s.count], ['HP', Math.round(s.hp)], ['SPEED', speed], ['DPS', Math.round(s.dps)], ['SHIELD', s.shield], ['BOUNTY', s.bounty]]
         .map(([k, v]) => el('div', {}, el('small', {}, k), el('b', {}, String(v)))));
-    warning = !engines ? 'No propellers: you will crawl.' : !weapons ? 'No weapons: add a laser or a spike.' : '';
+    warning = adrift.length ? `${count(adrift.length)}.` : !engines ? 'No propellers: you will crawl.' : !weapons ? 'No weapons: add a laser or a spike.' : '';
     gridWrap.dataset.warn = warning;
 
     const b = bits[part];

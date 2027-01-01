@@ -1,13 +1,13 @@
 // Screens and the game loop.
 import { loadData, bitMap } from './data.js';
-import { loadSave, persist, fitToInventory } from './save.js';
+import { loadSave, persist, fitToInventory, rookieCells } from './save.js';
 import { buildSprites, drawRotated, makeCanvas, outlined } from './sprites.js';
 import { createWorld, makeShip, step, findSpawn } from './world.js';
 import { spawnBot, thinkBot, retireBots, isArmed } from './bots.js';
 import { createRenderer } from './render.js';
 import { createInput } from './input.js';
 import { createGarage } from './garage.js';
-import { GRID, TILE } from './ship.js';
+import { GRID, TILE, splitConnected } from './ship.js';
 import * as audio from './audio.js';
 import { el, toast } from './ui.js';
 
@@ -91,7 +91,10 @@ function renderPresetChips() {
 function launch() {
   audio.unlock();
   if (!world) newArena();
-  const cells = fitToInventory(save.presets[save.active].cells, save.inventory, bits);
+  let { kept: cells, removed: loose } = splitConnected(fitToInventory(save.presets[save.active].cells, save.inventory, bits), bits);
+  // A ship that cannot fight cannot earn coins: lend the free one instead.
+  const unarmed = !cells.some((c) => ['laser', 'spike'].includes(bits[c.id].kind));
+  if (unarmed) cells = rookieCells(data, bits);
   const pos = findSpawn(world);
   player = makeShip(world, cells, { ...pos, name: 'YOU', isPlayer: true });
   renderer.reset(player.x, player.y);
@@ -99,6 +102,8 @@ function launch() {
   $('kills').textContent = '0';
   $('feed').replaceChildren();
   show('game');
+  if (unarmed) toast('Your ship has no weapons: flying the free Rookie.');
+  else if (loose.length) toast(`Not all parts are connected: ${loose.length} stayed behind.`);
   audio.play('coin');
 }
 

@@ -20,6 +20,10 @@ Consejo: ábrelo en el móvil y usa "Añadir a pantalla de inicio" para jugar a 
 - Más **resistencia** = menos píxeles perdidos por golpe. Más **daño** = más píxeles.
 - La cámara tiembla según daño final ÷ resistencia (técnica de "trauma" de Squirrel Eiserloh). Se regula en ADMIN > World.
 
+## Nunca te quedas sin nave
+
+Las piezas iniciales (4 conectores, 3 láseres, 2 hélices; se cambian en ADMIN) son gratis para siempre. Si lanzas una nave sin armas, vuelas la Rookie gratis. En el Garage, ⋯ > FREE ROOKIE la vuelve a montar.
+
 ## Admin (`admin.html`, botón ADMIN del menú)
 
 - **Bits:** pinta cada bit, cambia coste, resistencia, daño, peso, etc. Crea o borra bits.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { bitMap, mergeData } from '../js/data.js';
 import { coinReward, canPlace, sanitizeCells, splitConnected, autoRot, coreCell, CENTER } from '../js/ship.js';
-import { starterCells, fitToInventory } from '../js/save.js';
+import { starterCells, fitToInventory, loadSave, rookieCells } from '../js/save.js';
 import { createWorld, makeShip, step, damageCell, pixelAt, cellWorld, finalDamage } from '../js/world.js';
 import { generateShip, spawnBot, thinkBot } from '../js/bots.js';
 
@@ -39,7 +39,9 @@ test('losing a connector drops what hangs from it', () => {
 test('a preset cannot use more bits than owned', () => {
   const cells = fitToInventory(starterCells(), { connector: 1, propeller: 2, laser: 3 }, bits);
   assert.equal(cells.filter((c) => c.id === 'connector').length, 1);
-  assert.equal(cells.filter((c) => c.id === 'propeller').length, 1);
+  // The parts left hanging stay on the preset, but they would not fly.
+  assert.equal(cells.filter((c) => c.id === 'propeller').length, 2);
+  assert.equal(splitConnected(cells, bits).kept.filter((c) => c.id === 'propeller').length, 1);
 });
 
 test('newer edits win when merging draft and published data', () => {
@@ -276,4 +278,17 @@ test('what a breaking shield does not stop goes through', () => {
   for (let i = 0; i < 20; i++) step(w, 1 / 60);
   assert.equal(gen.shieldDown, true);
   assert.ok(gen.left < gen.art.total);
+});
+
+test('the starter bits can never run out, and they make an armed ship', () => {
+  globalThis.localStorage = {
+    getItem: () => JSON.stringify({ coins: 0, inventory: { connector: 0 }, presets: [{ name: 'Empty', cells: [coreCell()] }], active: 0 }),
+    setItem() {},
+  };
+  const save = loadSave(data, bits);
+  delete globalThis.localStorage;
+  assert.deepEqual(save.inventory, data.settings.starter);
+  const rookie = rookieCells(data, bits);
+  assert.equal(rookie.length, 8);
+  assert.ok(rookie.some((c) => bits[c.id].kind === 'laser'));
 });

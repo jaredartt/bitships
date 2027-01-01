@@ -59,7 +59,7 @@ export function splitConnected(cells, bits) {
   };
 }
 
-/** Drop unknown bits and anything no longer attached (e.g. after admin edits). */
+/** Drop unknown, overlapping or off-grid bits. Loose ones stay: see splitConnected. */
 export function sanitizeCells(cells, bits) {
   const seen = new Set();
   const valid = [coreCell()];
@@ -72,7 +72,7 @@ export function sanitizeCells(cells, bits) {
     seen.add(key);
     valid.push({ x: c.x, y: c.y, id: c.id, rot: (c.rot | 0) & 3 });
   }
-  return splitConnected(valid, bits).kept;
+  return valid;
 }
 
 export function countById(cells) {
